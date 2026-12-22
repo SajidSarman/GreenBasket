@@ -4,6 +4,7 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { Toaster } from "@/components/ui/toast"
 import { headingFont, monoFont, sansFont } from "@/lib/fonts"
 import { SiteShell } from "@/components/layout/site-shell"
 
@@ -32,7 +33,9 @@ export default function RootLayout({
       <body>
         <TooltipProvider>
           <ThemeProvider>
-            <SiteShell>{children}</SiteShell>
+            <Toaster>
+              <SiteShell>{children}</SiteShell>
+            </Toaster>
           </ThemeProvider>
         </TooltipProvider>
       </body>

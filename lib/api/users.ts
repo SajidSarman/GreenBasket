@@ -1,24 +1,38 @@
-import { apiGet } from "@/lib/api/client"
+import { apiGet, apiPost } from "@/lib/api/client"
 
 export type UserRole = "customer" | "manager" | "admin"
+export type RegistrationRole = Exclude<UserRole, "admin">
+export type UserStatus = "pending" | "active" | "disabled"
+
+export type UserProfile = {
+  role: UserRole
+  status: UserStatus
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function parseUserRole(value: unknown): UserRole {
+function parseUserProfile(value: unknown): UserProfile {
   if (
     !isRecord(value) ||
     (value.role !== "customer" &&
       value.role !== "manager" &&
-      value.role !== "admin")
+      value.role !== "admin") ||
+    (value.status !== "pending" &&
+      value.status !== "active" &&
+      value.status !== "disabled")
   ) {
-    throw new Error("The current user profile returned an unsupported role.")
+    throw new Error("The user profile response is invalid.")
   }
 
-  return value.role
+  return { role: value.role, status: value.status }
 }
 
 export function getCurrentUserRole() {
-  return apiGet("/users/me", parseUserRole)
+  return apiGet("/users/me", (value) => parseUserProfile(value).role)
+}
+
+export function createBackendUser(requestedRole: RegistrationRole) {
+  return apiPost("/users/me", { requestedRole }, parseUserProfile)
 }

@@ -32,22 +32,31 @@ function errorMessage(payload: unknown) {
   return "The API request failed."
 }
 
-export async function apiGet<T>(
+async function apiRequest<T>(
   path: string,
-  parseData: (value: unknown) => T
+  parseData: (value: unknown) => T,
+  method: "GET" | "POST",
+  body?: Record<string, unknown>
 ): Promise<T> {
   const { data: tokenData, error: tokenError } = await authClient.token()
   if (tokenError || !tokenData || typeof tokenData.token !== "string") {
     throw new ApiClientError("Could not obtain an API access token.", 401)
   }
 
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${tokenData.token}`,
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json"
+  }
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_PATH}${path}`, {
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${tokenData.token}`,
-      },
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     })
   } catch {
@@ -73,4 +82,16 @@ export async function apiGet<T>(
   }
 
   return parseData(payload.data)
+}
+
+export function apiGet<T>(path: string, parseData: (value: unknown) => T) {
+  return apiRequest(path, parseData, "GET")
+}
+
+export function apiPost<T>(
+  path: string,
+  body: Record<string, unknown>,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(path, parseData, "POST", body)
 }
