@@ -1,6 +1,6 @@
 export default function Page() {
   return (
-    <main className="gb-section flex min-h-svh items-center">
+    <section className="gb-section flex min-h-svh items-center">
       <section className="gb-container" aria-labelledby="foundation-title">
         <div className="max-w-2xl rounded-[var(--radius-xl)] border border-border bg-card p-6 shadow-sm sm:p-10">
           <p className="gb-eyebrow">Frontend foundation</p>
@@ -23,6 +23,6 @@ export default function Page() {
           </p>
         </div>
       </section>
-    </main>
+    </section>
   )
 }

@@ -1,0 +1,751 @@
+# GreenBasket API Contract
+
+## 1. Purpose and scope
+
+This document is the source of truth for communication between the GreenBasket frontend and backend. It defines the planned Part 01 architecture and API surface only. It does not implement routes or application behavior.
+
+The backend is responsible for authentication validation, authorization, data validation, prices, discounts, stock, order totals, payment state, and inventory. The frontend is responsible for presentation, navigation, form UX, client state, and displaying API results.
+
+## 2. Current repository audit
+
+### Existing technologies
+
+- Runtime: Node.js
+- Language: TypeScript with strict compiler settings
+- HTTP framework: Express 5
+- CORS middleware: `cors`
+- Configuration package: `dotenv`
+- Development runner: `tsx`
+- Database ODM: Mongoose
+- JWT/JWKS verification: `jose`
+- Test runner: Node.js test runner through `tsx`
+- Build output: `dist/server.js`
+
+### Existing implementation
+
+The server has a `src/app.ts` Express app and a separate `src/server.ts` startup entrypoint. It includes a health route, request/error middleware, Mongoose connection/configuration, Better Auth JWT verification, a backend User model, and role/store authorization helpers.
+
+The Part 04 implementation was checked before this contract update. No store, category, or product model/controller/route code exists yet; the User model is the only feature model currently present. Endpoints in this contract for those features are planned and are not implemented APIs.
+
+## 3. Target backend architecture
+
+### Runtime structure
+
+- `src/app.ts`: Express middleware, API routes, 404 handling, and centralized error handling.
+- `src/server.ts`: database connection and HTTP server startup.
+- `src/config/db.ts`: Mongoose connection setup.
+- `src/config/env.ts`: server configuration parsing and validation.
+- `src/middleware/`: authentication, role checks, request validation, 404 handling, and error handling.
+- `src/modules/<feature>/`: feature modules following `model.ts`, `controller.ts`, and `route.ts`; add `service.ts` only when business rules require separation.
+- `src/utils/`: narrowly scoped reusable utilities.
+- `src/types/`: shared backend types.
+
+Mongoose is the only feature-data database abstraction. The native MongoDB package must not be used for application queries. The legacy root `server.ts` entrypoint will be migrated out of the process entry role in favor of `src/server.ts` and `src/app.ts`.
+
+### Target modules
+
+| Module | Responsibility |
+|---|---|
+| Auth/User | Map verified Better Auth subjects to backend users and enforce status/role |
+| Store | Store records and manager assignments |
+| Category | Public catalogue categories |
+| Product | Catalogue, pricing, stock, and manager CRUD |
+| Cart | Customer cart references and quantities |
+| Order | Server-calculated orders and status transitions |
+| Payment | Stripe sessions, persisted payment state, and idempotency |
+| Upload | Server-side ImgBB image upload proxy |
+| Assistant | Server-side, catalogue-grounded Gemini assistant |
+| Analytics | Aggregated admin and manager dashboard data |
+
+## 4. Frontend-backend communication
+
+Base URL:
+
+```text
+/api/v1
+```
+
+The frontend sends a short-lived Better Auth JWT bearer token for protected requests. The planned integration uses the [documented Better Auth JWT plugin](https://www.better-auth.com/docs/plugins/jwt) (`jwt()` server plugin and `jwtClient()` client plugin); the frontend obtains the token through `authClient.token()`:
+
+```http
+Authorization: Bearer <token>
+Content-Type: application/json
+```
+
+The authentication service uses the same `BETTER_AUTH_URL` environment variable in the frontend and backend. With Better Auth's default auth path, the JWKS endpoint is `{BETTER_AUTH_URL}/api/auth/jwks`. The expected issuer and audience are both the exact base URL; tokens must have valid `iat`, `exp`, and `sub` claims, use `EdDSA` (Ed25519), and have a maximum lifetime of 15 minutes. These are the documented JWT plugin defaults; if the frontend changes the issuer, audience, signing algorithm, expiration, or JWKS path, update this contract and backend configuration together before deployment.
+
+The backend verifies the signature against the remote JWKS and enforces the issuer, audience, expiry, subject, and algorithm. It maps only the verified `sub` to `User.authSubject`. It ignores role and user ID claims; the backend user record is authoritative for role, status, and manager/store authorization.
+
+All successful and error bodies use JSON:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {}
+}
+```
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "STABLE_ERROR_CODE",
+    "message": "Human-readable safe message",
+    "details": {}
+  }
+}
+```
+
+`meta` is optional and is primarily used for pagination. `details` is optional and may contain field validation errors or safe resource context. Internal exceptions and stack traces must not be returned to clients.
+
+### Common HTTP status codes
+
+| Status | Meaning |
+|---|---|
+| `200` | Successful read or update |
+| `201` | Resource created |
+| `400` | Invalid or malformed input |
+| `401` | Missing or invalid authentication |
+| `403` | Authenticated but not authorized |
+| `404` | Resource not found or not visible |
+| `409` | State or resource conflict |
+| `422` | Input is valid but violates a domain rule |
+| `429` | Too many requests |
+| `500` | Unexpected server failure |
+
+### Stable error codes
+
+| Code | Typical status |
+|---|---|
+| `VALIDATION_ERROR` | 400 |
+| `UNAUTHENTICATED` | 401 |
+| `FORBIDDEN` | 403 |
+| `NOT_FOUND` | 404 |
+| `EMAIL_ALREADY_EXISTS` | 409 |
+| `ORDER_ALREADY_PAID` | 409 |
+| `CROSS_STORE_CART` | 422 |
+| `INSUFFICIENT_STOCK` | 422 |
+| `INVALID_ORDER_STATUS` | 422 |
+| `MANAGER_PENDING` | 403 |
+| `ACCOUNT_PENDING` | 403 |
+| `USER_DISABLED` | 403 |
+| `USER_NOT_REGISTERED` | 403 |
+| `IDENTITY_PROFILE_INCOMPLETE` | 422 |
+| `MANAGER_STORE_NOT_ASSIGNED` | 403 |
+| `AUTH_PROVIDER_UNAVAILABLE` | 503 |
+| `PAYMENT_SIGNATURE_INVALID` | 400 |
+| `PAYMENT_SESSION_EXPIRATION_FAILED` | 503 |
+| `RATE_LIMITED` | 429 |
+| `INTERNAL_ERROR` | 500 |
+
+## 5. Authentication and roles
+
+### Roles
+
+| Role | Access |
+|---|---|
+| `customer` | Browse, cart, customer orders, checkout, and customer dashboard |
+| `manager` | Manage only the store assigned by an admin and access only that store's products/orders |
+| `admin` | Manage users, managers, stores, and global analytics |
+
+Manager registration creates a `pending` backend user. A manager must be activated and assigned a store by an admin. Managers cannot activate themselves or choose their store.
+
+### Public/private boundary
+
+Public endpoints require no bearer token. Protected endpoints require a verified token and an active backend user. Manager endpoints require `active + manager`, and admin endpoints require `active + admin`.
+
+### User onboarding and profile
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `POST` | `/api/v1/users/me` | Required valid identity JWT | Any identity not yet registered in GreenBasket | Create the backend User record once |
+| `GET` | `/api/v1/users/me` | Required valid identity JWT and registered backend User | Any registered role/status | Read the current backend profile |
+| `PATCH` | `/api/v1/users/me` | Required | Any active registered role | Update the current user's editable profile |
+
+Onboarding request:
+
+```json
+{
+  "requestedRole": "customer"
+}
+```
+
+`requestedRole` accepts only `customer` or `manager`. The backend takes `authSubject` from the verified JWT `sub` and profile identity fields from verified Better Auth user claims; it never accepts `authSubject`, role, status, or `storeId` as trusted identity fields from the request body. A customer is created as `active`; a manager is created as `pending` with no assigned store. Admin is never an onboarding choice.
+
+With the configured Better Auth JWT plugin defaults, map the signed `name`, `email`, and `image` claims to backend `name`, `email`, and `photoUrl` respectively. If the required identity claims are absent or invalid, return `IDENTITY_PROFILE_INCOMPLETE`. A newly created record returns `201`; an already registered subject returns its existing record with `200`.
+
+The onboarding request is only for a subject without a backend User record. If the subject already exists, return its existing record without changing its role, status, or store assignment, regardless of `requestedRole`. A conflicting email belonging to another subject returns `EMAIL_ALREADY_EXISTS`; do not silently link identities by email.
+
+Email/password and Google OAuth both use the same flow: Better Auth first authenticates or creates its identity, then the frontend requests the role choice and calls `POST /api/v1/users/me` with the signed-in JWT. For Google sign-up, role selection happens after the OAuth callback if it has not already been captured; the verified Better Auth subject and profile claims are used the same way. A later Google sign-in for an already provisioned subject does not change its backend role.
+
+`GET /api/v1/users/me` returns exactly the public backend profile fields below. It allows a registered pending or disabled user to read their own profile; it does not grant access to other protected resources.
+
+```json
+{
+  "name": "Customer Name",
+  "email": "customer@example.invalid",
+  "photoUrl": null,
+  "role": "customer",
+  "status": "active"
+}
+```
+
+`PATCH /api/v1/users/me` accepts one or both fields:
+
+```json
+{
+  "name": "Updated Name",
+  "photoUrl": "https://images.example.invalid/profile.jpg"
+}
+```
+
+Only `name` and `photoUrl` are editable here. Reject other fields, including `email`, `role`, `status`, `authSubject`, and `storeId`. A pending or disabled user receives `403`; role, status, and manager assignment changes use separate authorized admin workflows.
+
+## 6. Shared data conventions
+
+- MongoDB ObjectIds are represented as 24-character hexadecimal strings.
+- Money is stored and calculated in integer minor units.
+- Currency is an ISO 4217 code; the default is `BDT` unless the implementation specifies otherwise.
+- Pagination uses `page` and `limit`.
+- Default sorting is explicit and deterministic; preferred public product default is `createdAt:desc`.
+- Public product and category data excludes inactive or unpublished records.
+- Request DTOs are allowlists; unknown fields are rejected or ignored according to implementation validation policy.
+- Route parameters and request IDs are validated before database access.
+
+### Pagination response
+
+```json
+{
+  "success": true,
+  "data": [],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 42,
+    "totalPages": 3
+  }
+}
+```
+
+## 7. Planned endpoints
+
+### Health
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/health` | Public | - | Service health and readiness status |
+
+Expected `data`:
+
+```json
+{
+  "status": "ok",
+  "database": "connected"
+}
+```
+
+### Categories
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/categories` | Public | - | List active categories |
+| `GET` | `/api/v1/categories/:id` | Public | - | Get one active category |
+| `GET` | `/api/v1/admin/categories` | Required | `admin` | List categories, including inactive ones |
+| `POST` | `/api/v1/admin/categories` | Required | `admin` | Create a category |
+| `PATCH` | `/api/v1/admin/categories/:id` | Required | `admin` | Update category details |
+| `PATCH` | `/api/v1/admin/categories/:id/deactivate` | Required | `admin` | Deactivate a category |
+
+Query parameters for list: `page`, `limit`, `q`, `sort`.
+
+Admin create/update fields are `name`, `slug`, `description`, and `imageUrl`. Create defaults the category to active. Deactivation is a soft state change; it does not delete categories, products, or historical order snapshots. Products in inactive categories are hidden from public product results and cart results, cannot be added or updated in carts, and cannot be ordered. Cart totals exclude hidden products.
+
+### Public products
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/products` | Public | - | Search, filter, and paginate active products |
+| `GET` | `/api/v1/products/:id` | Public | - | Get one active product from an active store |
+
+List query parameters:
+
+| Parameter | Type | Constraints |
+|---|---|---|
+| `q` | string | Trimmed, reasonable maximum length |
+| `category` | ObjectId string | Optional |
+| `store` | ObjectId string | Optional |
+| `minPrice` | integer minor units | Non-negative |
+| `maxPrice` | integer minor units | Non-negative |
+| `availability` | `in_stock \| out_of_stock` | Optional |
+| `page` | integer | Minimum 1 |
+| `limit` | integer | Bounded, for example 1–100 |
+| `sort` | enum | `createdAt:desc`, `price:asc`, `price:desc`, `name:asc` |
+
+Product response fields:
+
+```json
+{
+  "_id": "507f1f77bcf86cd799439011",
+  "storeId": "507f1f77bcf86cd799439012",
+  "categoryId": "507f1f77bcf86cd799439013",
+  "name": "Example product",
+  "slug": "example-product",
+  "description": "Example description",
+  "imageUrl": "https://example.invalid/image.jpg",
+  "unit": "kg",
+  "price": 15000,
+  "discountPrice": 12000,
+  "stock": 20,
+  "isActive": true
+}
+```
+
+The public API returns only active products whose store and category are active.
+
+### Stores
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/stores` | Public | - | List active stores for public discovery |
+| `GET` | `/api/v1/stores/:id` | Public | - | Get one active store |
+
+### Cart
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/cart` | Required | `customer` | Get the customer's cart |
+| `PUT` | `/api/v1/cart/items` | Required | `customer` | Set a cart line item's quantity |
+| `DELETE` | `/api/v1/cart/items/:productId` | Required | `customer` | Remove one cart item |
+| `DELETE` | `/api/v1/cart` | Required | `customer` | Clear the cart |
+
+Add-to-cart request:
+
+```json
+{
+  "productId": "507f1f77bcf86cd799439011",
+  "quantity": 2
+}
+```
+
+`PUT /api/v1/cart/items` sets the quantity to the submitted positive integer; it does not increment the existing quantity. The server verifies the product exists, is active, belongs to an active store, and has sufficient stock. The server recalculates current prices and totals rather than trusting submitted prices.
+
+Cart contents are limited to one store. Mixed-store carts return `CROSS_STORE_CART`.
+
+`GET /api/v1/cart` returns current catalogue-derived line data:
+
+```json
+{
+  "items": [
+    {
+      "productId": "507f1f77bcf86cd799439011",
+      "name": "Example product",
+      "imageUrl": "https://example.invalid/image.jpg",
+      "unit": "kg",
+      "quantity": 2,
+      "unitPrice": 15000,
+      "discount": 6000,
+      "lineTotal": 24000
+    }
+  ],
+  "totalQuantity": 2,
+  "totals": {
+    "subtotal": 30000,
+    "discount": 6000,
+    "total": 24000,
+    "currency": "BDT"
+  }
+}
+```
+
+`subtotal` is the current pre-discount item sum; `total` is the current payable item sum. Delivery fees are calculated when an order is created and are not included in cart totals.
+Cart item `unitPrice` is the current pre-discount unit price, `discount` is the line's total discount, and `lineTotal` is the current payable amount for that line.
+Products in inactive categories are omitted from cart responses and totals; cart mutations and order creation reject such products.
+
+### Orders
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `POST` | `/api/v1/orders` | Required | `customer` | Create an order from the server-calculated cart |
+| `GET` | `/api/v1/orders` | Required | `customer`, `manager`, `admin` | List visible orders for the role |
+| `GET` | `/api/v1/orders/:id` | Required | `customer`, `manager`, `admin` | Get an authorized order |
+| `PATCH` | `/api/v1/orders/:id/cancel` | Required | `customer` | Cancel an eligible pending order |
+
+Create-order request:
+
+```json
+{
+  "deliveryDetails": {
+    "recipientName": "Customer Name",
+    "phone": "+8801XXXXXXXXX",
+    "address": "Delivery address",
+    "city": "City",
+    "area": "Area",
+    "notes": "Optional delivery notes"
+  },
+  "paymentMethod": "cash_on_delivery"
+}
+```
+
+`paymentMethod` accepts only `stripe` or `cash_on_delivery`. Server-created order fields include item snapshots, server-calculated subtotal, discount, delivery fee, total, customer, store, order status, and payment status. The server must never accept item prices, totals, payment status, order status, or store IDs supplied by the browser.
+
+Order statuses, in forward progression order, are `pending`, `confirmed`, `processing`, `ready_for_delivery`, `out_for_delivery`, and `delivered`. A manager can move an order forward exactly one step per status update. `cancelled` is terminal and is not part of forward progression.
+
+Paid orders cannot be cancelled. Customers may cancel only while an unpaid order is `pending`. Managers may cancel only an unpaid order before `ready_for_delivery` (while status is `pending`, `confirmed`, or `processing`). Cancellation restores the order's reserved/decremented stock exactly once. No other user-requested status changes are accepted.
+
+For an unpaid Stripe order, the server first expires or confirms expiration of its Checkout Session. If Stripe reports the session completed/paid, cancellation is rejected with `ORDER_ALREADY_PAID` and stock is not restored. If expiration fails or cannot be confirmed, the order remains unchanged and the server returns retryable `503 PAYMENT_SESSION_EXPIRATION_FAILED`; stock is not restored. After expiration is confirmed, the server cancels the order and restores stock in a MongoDB transaction. This avoids holding a database transaction open during the Stripe request.
+
+Order creation reserves stock regardless of payment method. A declined card does not release a Stripe order's reservation while its Checkout Session remains open. Stripe Checkout Sessions expire approximately 31 minutes after creation. On a verified `checkout.session.expired` event, the backend cancels the associated unpaid Stripe order and restores its stock in a MongoDB transaction exactly once, guarded by order state and idempotent event processing.
+
+`paymentStatus` is `unpaid` or `paid`. Stripe payments become paid only after verified provider confirmation. Cash-on-delivery orders remain unpaid until the order transitions to `delivered`, at which point the backend marks them paid.
+
+In order items, `unitPrice` is the pre-discount unit price, `discount` is the line's total discount, and `lineTotal` is that line's payable amount. Order `subtotal` is the pre-discount item sum; `total` is `subtotal - discount + deliveryFee`.
+
+Order response fields:
+
+```json
+{
+  "id": "507f1f77bcf86cd799439014",
+  "orderNumber": "GB-202600001",
+  "customerId": "507f1f77bcf86cd799439015",
+  "storeId": "507f1f77bcf86cd799439012",
+  "items": [
+    {
+      "productId": "507f1f77bcf86cd799439011",
+      "productName": "Example product",
+      "unit": "kg",
+      "quantity": 2,
+      "unitPrice": 15000,
+      "discount": 6000,
+      "lineTotal": 24000
+    }
+  ],
+  "deliveryDetails": {
+    "recipientName": "Customer Name",
+    "phone": "+8801XXXXXXXXX",
+    "address": "Delivery address",
+    "city": "City",
+    "area": "Area",
+    "notes": "Optional delivery notes"
+  },
+  "totals": {
+    "subtotal": 30000,
+    "discount": 6000,
+    "deliveryFee": 0,
+    "total": 24000,
+    "currency": "BDT"
+  },
+  "paymentMethod": "cash_on_delivery",
+  "paymentStatus": "unpaid",
+  "status": "pending",
+  "createdAt": "2026-12-22T00:00:00.000Z",
+  "updatedAt": "2026-12-22T00:00:00.000Z"
+}
+```
+
+Order lists use the standard pagination response. Customer results are scoped to their identity; manager results are scoped to their assigned store; admin results are platform-wide.
+
+### Manager product management
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/manager/products` | Required | `manager` | List products for the assigned store |
+| `POST` | `/api/v1/manager/products` | Required | `manager` | Create a product in the assigned store |
+| `PATCH` | `/api/v1/manager/products/:id` | Required | `manager` | Update an owned product |
+| `DELETE` | `/api/v1/manager/products/:id` | Required | `manager` | Deactivate or delete an owned product |
+
+Create/update allowed fields are an explicit allowlist:
+
+- `categoryId`
+- `name`
+- `slug`
+- `description`
+- `imageUrl`
+- `unit`
+- `price`
+- `discountPrice`
+- `stock`
+- `isActive`
+
+The server ignores or rejects `storeId`, ownership fields, and all client-authoritative role/status fields.
+
+Every manager product query is scoped to the authenticated manager's assigned store.
+
+### Manager orders
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/manager/orders` | Required | `manager` | List assigned-store orders |
+| `PATCH` | `/api/v1/manager/orders/:id/status` | Required | `manager` | Advance an owned order to an allowed status |
+
+Status update request:
+
+```json
+{
+  "status": "confirmed"
+}
+```
+
+`status` accepts the next forward status or `cancelled` when the manager cancellation rule above permits it. The server validates each transition and scopes every query to the manager's assigned store.
+
+### Admin
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/admin/overview` | Required | `admin` | Aggregated platform analytics |
+| `GET` | `/api/v1/admin/managers` | Required | `admin` | List manager registrations |
+| `PATCH` | `/api/v1/admin/managers/:id/activate` | Required | `admin` | Activate a pending manager |
+| `PATCH` | `/api/v1/admin/managers/:id/disable` | Required | `admin` | Disable a manager |
+| `GET` | `/api/v1/admin/stores` | Required | `admin` | List stores |
+| `POST` | `/api/v1/admin/stores` | Required | `admin` | Create a store and assign an eligible manager |
+| `PATCH` | `/api/v1/admin/stores/:id` | Required | `admin` | Update store and assignment fields |
+| `GET` | `/api/v1/admin/transactions` | Required | `admin` | List persisted payment transactions with optional status filter |
+
+Admin endpoints do not accept or trust role, status, owner ID, or payment status supplied from a customer-facing request outside their explicit administrative DTO.
+
+Admin category list query parameters: `page`, `limit`, `q`, and `sort`. Create/update body allowlists are `name`, `slug`, `description`, and `imageUrl`; category `isActive` is changed through the deactivate endpoint rather than arbitrary updates.
+
+Admin overview response:
+
+```json
+{
+  "summary": {
+    "totalUsers": 120,
+    "totalCustomers": 100,
+    "totalManagers": 18,
+    "pendingManagers": 2,
+    "totalStores": 18,
+    "totalCategories": 12,
+    "totalProducts": 240,
+    "totalOrders": 560,
+    "paidRevenue": 12345000,
+    "currency": "BDT"
+  },
+  "ordersByStatus": [
+    { "status": "pending", "count": 12 },
+    { "status": "delivered", "count": 420 }
+  ],
+  "salesChart": [
+    { "date": "2026-12-21", "orderCount": 24, "revenue": 582000 }
+  ]
+}
+```
+
+`paidRevenue` and chart `revenue` are integer minor units and include only paid transactions. All overview charts cover the last 30 calendar days, grouped by day in the `Asia/Dhaka` timezone. Chart entries contain ISO `date` (`YYYY-MM-DD`), `orderCount`, and `revenue`; dates are ordered chronologically.
+
+Admin transaction list accepts `paymentStatus=unpaid|paid`, `page`, and `limit`. Invalid filter values return `VALIDATION_ERROR`.
+
+Transaction response fields:
+
+```json
+{
+  "id": "507f1f77bcf86cd799439016",
+  "orderId": "507f1f77bcf86cd799439014",
+  "orderNumber": "GB-202600001",
+  "customerId": "507f1f77bcf86cd799439015",
+  "storeId": "507f1f77bcf86cd799439012",
+  "paymentMethod": "stripe",
+  "amount": 24000,
+  "currency": "BDT",
+  "paymentStatus": "paid",
+  "providerReference": "stripe-session-or-payment-id",
+  "createdAt": "2026-12-22T00:00:00.000Z",
+  "paidAt": "2026-12-22T00:05:00.000Z"
+}
+```
+
+Each transaction is returned with the standard pagination `meta`. `providerReference` and `paidAt` are `null` until applicable; cash-on-delivery has no Stripe provider reference.
+
+### Customer dashboard
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/customer/overview` | Required | `customer` | Return the customer's order summary |
+
+Customer overview response:
+
+```json
+{
+  "summary": {
+    "totalOrders": 18,
+    "pendingOrders": 2,
+    "deliveredOrders": 15,
+    "totalSpent": 835000,
+    "currency": "BDT"
+  },
+  "spendingChart": [
+    { "date": "2026-12-21", "amount": 125000 }
+  ],
+  "recentOrders": [
+    {
+      "id": "507f1f77bcf86cd799439014",
+      "orderNumber": "GB-202600001",
+      "status": "delivered",
+      "paymentStatus": "paid",
+      "total": 24000,
+      "currency": "BDT",
+      "createdAt": "2026-12-21T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+`totalSpent` and spending chart `amount` are integer minor units and include only paid orders. The spending chart covers the same last 30 calendar days in `Asia/Dhaka`, grouped by ISO date (`YYYY-MM-DD`) and ordered chronologically.
+
+### Manager dashboard
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/v1/manager/overview` | Required | `manager` | Return assigned-store metrics and charts |
+
+Manager overview response:
+
+```json
+{
+  "summary": {
+    "totalProducts": 42,
+    "lowStockProducts": 4,
+    "totalOrders": 95,
+    "pendingOrders": 7,
+    "paidRevenue": 2750000,
+    "currency": "BDT"
+  },
+  "ordersByStatus": [
+    { "status": "pending", "count": 7 },
+    { "status": "delivered", "count": 70 }
+  ],
+  "salesChart": [
+    { "date": "2026-12-21", "orderCount": 5, "revenue": 125000 }
+  ],
+  "recentOrders": [
+    {
+      "id": "507f1f77bcf86cd799439014",
+      "orderNumber": "GB-202600001",
+      "status": "processing",
+      "paymentStatus": "unpaid",
+      "total": 24000,
+      "currency": "BDT",
+      "createdAt": "2026-12-21T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+All manager overview fields and chart rows are scoped to the manager's database-assigned store. `recentOrders` contains `{ id, orderNumber, status, paymentStatus, total, currency, createdAt }`.
+
+### Stripe payments
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `POST` | `/api/v1/payments/stripe/checkout` | Required | `customer` | Create a Stripe Checkout Session |
+| `POST` | `/api/v1/webhooks/stripe` | Stripe signature | - | Process verified Stripe events |
+
+Checkout request:
+
+```json
+{
+  "orderId": "507f1f77bcf86cd799439014"
+}
+```
+
+The server verifies order ownership and recalculates the payable amount before creating a provider session. Browser-provided amount, currency, discount, and payment status are rejected.
+
+The server constructs Stripe Checkout return URLs from the existing `BETTER_AUTH_URL` server environment variable, which is also the frontend origin for this application. Configure it as the frontend origin (scheme and host, without a path); production must use HTTPS. Clients cannot supply arbitrary redirect URLs:
+
+```text
+Success: {BETTER_AUTH_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}
+Cancel:  {BETTER_AUTH_URL}/checkout/cancel?orderId={ORDER_ID}
+Failure UI: {BETTER_AUTH_URL}/checkout/fail
+```
+
+The success page uses `session_id` only to retrieve order/payment state; the redirect itself never marks a payment paid. Stripe Checkout has no provider `failure_url`: Stripe displays payment errors in its hosted checkout, while checkout-creation errors return the standard API error response for the frontend to display. `/checkout/fail` is an application UI route, not a Stripe redirect URL.
+
+The Stripe webhook uses the raw request body for signature verification. Event IDs are persisted for idempotent processing. The checkout response contains the provider checkout URL and the created order/payment reference, not a trusted client payment state. For customer- or manager-requested cancellation of an unpaid Stripe order, expire or confirm expiration of the associated Checkout Session before changing the order. Paid orders are not cancellable, so refunds are not part of this version.
+
+### Image upload
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `POST` | `/api/v1/uploads/image` | Required | `manager`, `admin` | Upload an allowed image through the server |
+
+The upload validates MIME type and size, and uploads only to the server-configured image provider. Uploaded URLs are returned to the authorized caller.
+
+### Assistant
+
+| Method | Path | Auth | Role | Purpose |
+|---|---|---|---|---|
+| `POST` | `/api/v1/assistant/chat` | Required | `customer` | Answer a catalogue-grounded grocery question |
+
+The endpoint is limited to signed-in active customers. Apply a server-side rate limit per authenticated customer and bound the message length.
+
+Assistant request:
+
+```json
+{
+  "message": "Which affordable vegetables are currently available?"
+}
+```
+
+The backend supplies eligible catalogue context and never exposes provider credentials or internal prompts.
+
+## 8. Data ownership and authorization rules
+
+- Public product and store queries only return active resources; public products must also belong to an active category.
+- Customer queries are scoped to the authenticated customer.
+- Manager product and order queries are scoped to the authenticated manager's assigned store.
+- Cross-store manager access returns `403 FORBIDDEN` or `404 NOT_FOUND`, consistently without exposing that a protected resource exists.
+- Admin actions are role-restricted and use explicit administrative DTOs.
+- Backend user records are authoritative for role, status, and manager/store assignment.
+- Prices, discounts, stock, order totals, payment status, and ownership are not accepted from browser request bodies.
+- Product price and stock changes use allowed monetary and inventory validation.
+- Stock decreases atomically and must never make stock negative.
+- Cart and order calculations are performed from current server-side catalogue data.
+- One store is allowed per cart and order. A mixed-store cart is rejected.
+- Stripe redirects are UX only; payment webhooks or server-verified provider results are authoritative.
+
+## 9. Inventory and payment safety
+
+Order creation and cancellation use MongoDB transactions to persist order/cart/payment state and inventory changes atomically. The deployment target is MongoDB Atlas, which must be configured as a replica set; standalone MongoDB is unsupported. Order creation reserves/decrements stock in the same transaction that creates the order and clears the cart. Cancellation restores stock in the same transaction that marks the order cancelled. For Stripe orders, the Checkout Session must be confirmed expired before that transaction begins.
+
+No background reconciliation job is planned in this version. The backend relies on Stripe webhook retries and idempotent webhook processing, including for `checkout.session.expired`; if retries are exhausted, no automatic reconciliation is performed.
+
+## 10. Frontend and backend dependencies
+
+| Feature | Backend dependency | Frontend dependency |
+|---|---|---|
+| Authentication | Part 03 JWT verification and user synchronization | Part 10 Better Auth, role-aware routes |
+| Stores/categories/products | Parts 03–04 models and public APIs | Parts 11–13 shop, details, and store management |
+| Cart and checkout | Part 05 cart, pricing, stock, and order APIs | Parts 10 and 12 auth, delivery form, cart, and checkout |
+| Payments | Part 06 Stripe checkout and webhooks | Part 12 success/failure/cancel states |
+| Manager dashboard | Parts 04–07 store-scoped products/orders/analytics | Part 13 manager dashboard and workflows |
+| Admin dashboard | Parts 03 and 07 activation, stores, analytics | Part 13 admin dashboard and workflows |
+| Customer dashboard | Parts 05 and 07 customer order APIs | Part 13 customer dashboard/profile |
+| Image upload | Part 08 ImgBB server proxy | Manager/admin product forms |
+| Assistant | Part 08 Gemini server proxy | Part 14 assistant UX |
+| Deployment and E2E | Parts 02–08 hardening and testing | Parts 09–14 responsive/E2E/deployment work |
+
+## 11. Implementation part dependencies
+
+The backend and frontend may proceed in parallel after this contract.
+
+- Part 02 depends on Part 01 and establishes Express, TypeScript, Mongoose connection, and middleware foundations.
+- Part 03 depends on Part 02 and defines Better Auth JWT verification and backend user synchronization.
+- Part 04 depends on Part 03 and provides stores, categories, and public/manager products.
+- Part 05 depends on Part 04 and provides cart and order creation.
+- Part 06 depends on Part 05 and provides Stripe and payment state.
+- Part 07 depends on Part 06 and provides role dashboards and analytics.
+- Part 08 depends on Part 07 and provides uploads, assistant, hardening, and tests.
+- Frontend Parts 09–10 depend on the shared layout and authentication foundations.
+- Frontend Part 11 depends on the public catalogue APIs.
+- Frontend Part 12 depends on cart/order/payment APIs.
+- Frontend Part 13 depends on manager/admin/customer APIs.
+- Frontend Part 14 depends on hardening and completed catalogue/dashboard integrations.
+
+## 12. Unresolved implementation decisions
+
+The following implementation or product details remain undecided:
+
+1. Part 04 category, store, and product code does not exist yet; all related endpoints above remain planned contracts.
+2. The onboarding flow is specified as `POST /api/v1/users/me`, but its route/controller and trusted Better Auth profile-claim mapping still need implementation and tests.
+3. The checkout return paths are defined above; the frontend must implement matching pages at those paths.
+4. The exact recovery behavior when Stripe Checkout Session creation fails after stock reservation still needs implementation.
+5. Stripe Checkout does not support a provider `failure_url`; `/checkout/fail` is only an application UI route.
