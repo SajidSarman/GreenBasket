@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   ChevronDown,
   CircleUserRound,
@@ -31,13 +31,15 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
-
-export type UserRole = "customer" | "manager" | "admin"
+import { getCurrentUserRole, type UserRole } from "@/lib/api/users"
 
 type PublicNavbarProps = {
-  role: UserRole | null
   cartCount: number
 }
+
+type UserRoleState =
+  | { sessionId: string; status: "ready"; role: UserRole }
+  | { sessionId: string; status: "error" }
 
 const dashboardPaths: Record<UserRole, string> = {
   customer: "/customer/dashboard",
@@ -94,13 +96,41 @@ function CartLink({ cartCount }: { cartCount: number }) {
   )
 }
 
-export function PublicNavbar({ role, cartCount }: PublicNavbarProps) {
+export function PublicNavbar({ cartCount }: PublicNavbarProps) {
   const pathname = usePathname()
   const { data: session, isPending } = authClient.useSession()
+  const sessionId = session?.session.id
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
+  const [userRoleState, setUserRoleState] = useState<UserRoleState | null>(null)
 
+  useEffect(() => {
+    if (!sessionId) return
+
+    let cancelled = false
+    void getCurrentUserRole()
+      .then((role) => {
+        if (!cancelled) {
+          setUserRoleState({ sessionId, status: "ready", role })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUserRoleState({ sessionId, status: "error" })
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [sessionId])
+
+  const currentRoleState =
+    userRoleState?.sessionId === sessionId ? userRoleState : null
+  const role =
+    currentRoleState?.status === "ready" ? currentRoleState.role : null
+  const profileError = currentRoleState?.status === "error"
   const dashboardHref = role ? dashboardPaths[role] : null
   const closeMobileMenu = () => setMobileMenuOpen(false)
 
@@ -324,13 +354,16 @@ export function PublicNavbar({ role, cartCount }: PublicNavbarProps) {
           </div>
         </div>
       </header>
-      {signOutError && (
-        <p
-          role="alert"
-          className="gb-container py-2 text-sm text-destructive"
-        >
-          {signOutError}
-        </p>
+      {(signOutError || profileError) && (
+        <div className="gb-container space-y-1 py-2 text-sm text-destructive">
+          {signOutError && <p role="alert">{signOutError}</p>}
+          {profileError && (
+            <p role="alert">
+              Your account role could not be loaded. Dashboard access is
+              temporarily unavailable.
+            </p>
+          )}
+        </div>
       )}
     </>
   )

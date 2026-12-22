@@ -7,4 +7,8 @@ export const authClient = createAuthClient({
     plugins: [jwtClient()],
 });
 
-export const { signIn, signUp, useSession } = authClient;
+export const { getSession, signIn, signOut, signUp, useSession } = authClient;
+
+export function signInWithGoogle() {
+    return authClient.signIn.social({ provider: "google" });
+}
