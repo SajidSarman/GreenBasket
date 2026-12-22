@@ -1,14 +1,25 @@
-import { Geist, Geist_Mono, Inter, Merriweather } from "next/font/google"
+import type { Metadata } from "next"
+import { Geist_Mono, Inter, Merriweather } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+export const metadata: Metadata = {
+  title: "GreenBasket",
+  description: "A smart marketplace for fresh groceries and local delivery.",
+}
 
-const merriweatherHeading = Merriweather({subsets:['latin'],variable:'--font-heading'});
+const merriweatherHeading = Merriweather({
+  subsets: ["latin"],
+  variable: "--font-heading",
+})
 
-const inter = Inter({subsets:['latin'],variable:'--font-sans'})
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+})
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
