@@ -198,4 +198,8 @@
   *::after {
     scroll-behavior: auto !important;
   }
+
+  [data-slot="skeleton"] {
+    animation: none !important;
+  }
 }

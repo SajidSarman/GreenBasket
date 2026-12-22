@@ -1,30 +1,16 @@
 import type { Metadata } from "next"
-import { Geist_Mono, Inter, Merriweather } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { headingFont, monoFont, sansFont } from "@/lib/fonts"
+import { SiteShell } from "@/components/layout/site-shell"
 
 export const metadata: Metadata = {
   title: "GreenBasket",
   description: "A smart marketplace for fresh groceries and local delivery.",
 }
-
-const merriweatherHeading = Merriweather({
-  subsets: ["latin"],
-  variable: "--font-heading",
-})
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-})
-
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-})
 
 export default function RootLayout({
   children,
@@ -35,11 +21,19 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable, merriweatherHeading.variable)}
+      className={cn(
+        "antialiased",
+        monoFont.variable,
+        "font-sans",
+        sansFont.variable,
+        headingFont.variable
+      )}
     >
       <body>
         <TooltipProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <SiteShell>{children}</SiteShell>
+          </ThemeProvider>
         </TooltipProvider>
       </body>
     </html>
