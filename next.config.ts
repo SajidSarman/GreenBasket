@@ -7,6 +7,28 @@ const backendApiOrigin =
     : undefined)
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/photo-1610832958506-aa56368176cf",
+        search: "?auto=format&fit=crop&w=1200&h=1200&q=85",
+      },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/photo-1591586116988-62fe65164f8d",
+        search: "?auto=format&fit=crop&w=1200&h=1200&q=85",
+      },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/photo-1628102491629-778571d893a3",
+        search: "?auto=format&fit=crop&w=1200&h=1200&q=85",
+      },
+    ],
+  },
   agentRules: false,
   experimental: {
     agentUpgrade: false,

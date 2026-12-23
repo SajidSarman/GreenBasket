@@ -128,10 +128,12 @@ All successful and error bodies use JSON:
 | `STORE_ASSIGNMENT_CONFLICT` | 409 |
 | `ORDER_ALREADY_PAID` | 409 |
 | `CROSS_STORE_CART` | 422 |
+| `EMPTY_CART` | 422 |
 | `PRODUCT_NOT_AVAILABLE` | 422 |
 | `CATEGORY_NOT_AVAILABLE` | 422 |
 | `INSUFFICIENT_STOCK` | 422 |
 | `CART_TOTAL_OVERFLOW` | 422 |
+| `ORDER_TOTAL_OVERFLOW` | 422 |
 | `INVALID_ORDER_STATUS` | 422 |
 | `MANAGER_PENDING` | 403 |
 | `ACCOUNT_PENDING` | 403 |
@@ -283,11 +285,12 @@ List query parameters:
 | `minPrice` | integer minor units | Optional, non-negative; inclusive |
 | `maxPrice` | integer minor units | Optional, non-negative; inclusive |
 | `availability` | `in_stock \| out_of_stock` | Optional |
+| `hasDiscount` | `true` | Optional; when true, returns products with a configured `discountPrice` |
 | `page` | integer | Optional, minimum 1; defaults to 1 |
 | `limit` | integer | Optional, bounded 1–100; defaults to 20 |
 | `sort` | enum | `createdAt:desc`, `price:asc`, `price:desc`, `name:asc` |
 
-Filters are combined with AND. Price filtering and `price:asc`/`price:desc` sorting use the customer price: `discountPrice` when present, otherwise `price`. Sorting is deterministic, using `_id` as the tie-breaker. Invalid or unknown query parameters are rejected. The result list is returned in `data`, with pagination fields in `meta`.
+Filters are combined with AND. `hasDiscount` accepts only the value `true`; other values are invalid. Price filtering and `price:asc`/`price:desc` sorting use the customer price: `discountPrice` when present, otherwise `price`. Sorting is deterministic, using `_id` as the tie-breaker. Invalid or unknown query parameters are rejected. The result list is returned in `data`, with pagination fields in `meta`.
 
 Product response fields:
 
@@ -295,7 +298,9 @@ Product response fields:
 {
   "_id": "507f1f77bcf86cd799439011",
   "storeId": "507f1f77bcf86cd799439012",
+  "storeName": "GreenBasket Market",
   "categoryId": "507f1f77bcf86cd799439013",
+  "categoryName": "Fresh Produce",
   "name": "Example product",
   "slug": "example-product",
   "description": "Example description",
@@ -308,7 +313,7 @@ Product response fields:
 }
 ```
 
-The public API returns only active products whose store and category are active.
+The public list and detail responses include `storeName` and `categoryName`. The public API returns only active products whose store and category are active.
 
 Product `price`, `discountPrice`, and price filters are integer minor units. `price` must be a positive safe integer; optional `discountPrice` must be a non-negative integer less than `price`. `stock` is a non-negative integer. Product `unit` is a non-empty string of at most 30 characters. Product slugs are unique within each store.
 
@@ -404,13 +409,15 @@ Create-order request:
 
 `paymentMethod` accepts only `stripe` or `cash_on_delivery`. Server-created order fields include item snapshots, server-calculated subtotal, discount, delivery fee, total, customer, store, order status, and payment status. The server must never accept item prices, totals, payment status, order status, or store IDs supplied by the browser.
 
+Delivery details require `recipientName`, `phone`, `address`, `city`, and `area`; optional `notes` is allowed. Length limits are 100, 30, 300, 100, 100, and 500 characters respectively. The server charges a fixed delivery fee of 6000 integer minor units (BDT 60) per order using the named `DELIVERY_FEE_MINOR_UNITS` constant. The client cannot submit or override this fee.
+
 Order statuses, in forward progression order, are `pending`, `confirmed`, `processing`, `ready_for_delivery`, `out_for_delivery`, and `delivered`. A manager can move an order forward exactly one step per status update. `cancelled` is terminal and is not part of forward progression.
 
 Paid orders cannot be cancelled. Customers may cancel only while an unpaid order is `pending`. Managers may cancel only an unpaid order before `ready_for_delivery` (while status is `pending`, `confirmed`, or `processing`). Cancellation restores the order's reserved/decremented stock exactly once. No other user-requested status changes are accepted.
 
 For an unpaid Stripe order, the server first expires or confirms expiration of its Checkout Session. If Stripe reports the session completed/paid, cancellation is rejected with `ORDER_ALREADY_PAID` and stock is not restored. If expiration fails or cannot be confirmed, the order remains unchanged and the server returns retryable `503 PAYMENT_SESSION_EXPIRATION_FAILED`; stock is not restored. After expiration is confirmed, the server cancels the order and restores stock in a MongoDB transaction. This avoids holding a database transaction open during the Stripe request.
 
-Order creation reserves stock regardless of payment method. A declined card does not release a Stripe order's reservation while its Checkout Session remains open. Stripe Checkout Sessions expire approximately 31 minutes after creation. On a verified `checkout.session.expired` event, the backend cancels the associated unpaid Stripe order and restores its stock in a MongoDB transaction exactly once, guarded by order state and idempotent event processing.
+Order creation reserves stock regardless of payment method. This order API does not create a Stripe Checkout Session or call Stripe; Stripe orders remain unpaid. A failed or declined payment does not release reserved stock. Until Stripe integration can confirm session expiration, cancellation of an unpaid Stripe order returns retryable `503 PAYMENT_SESSION_EXPIRATION_FAILED` and leaves the order and stock unchanged. After integration, a declined card retains its reservation while the Checkout Session is open; sessions expire approximately 31 minutes after creation. A verified `checkout.session.expired` event then cancels the associated unpaid Stripe order and restores its stock in a MongoDB transaction exactly once, guarded by order state and idempotent event processing.
 
 `paymentStatus` is `unpaid` or `paid`. Stripe payments become paid only after verified provider confirmation. Cash-on-delivery orders remain unpaid until the order transitions to `delivered`, at which point the backend marks them paid.
 
@@ -446,8 +453,8 @@ Order response fields:
   "totals": {
     "subtotal": 30000,
     "discount": 6000,
-    "deliveryFee": 0,
-    "total": 24000,
+    "deliveryFee": 6000,
+    "total": 30000,
     "currency": "BDT"
   },
   "paymentMethod": "cash_on_delivery",

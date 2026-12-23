@@ -33,6 +33,10 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { ApiClientError } from "@/lib/api/client"
 import {
+  CART_UPDATED_EVENT,
+  getCurrentCartSummary,
+} from "@/lib/api/cart"
+import {
   getCurrentUserProfile,
   type UserProfile,
   type UserRole,
@@ -46,6 +50,10 @@ type PublicNavbarProps = {
 
 type UserProfileState =
   | { sessionId: string; status: "ready"; profile: UserProfile }
+  | { sessionId: string; status: "error" }
+
+type CartCountState =
+  | { sessionId: string; status: "ready"; count: number }
   | { sessionId: string; status: "error" }
 
 const dashboardLabels: Record<UserRole, string> = {
@@ -83,11 +91,21 @@ function NavLink({
   )
 }
 
-function CartLink({ cartCount }: { cartCount: number }) {
+function CartLink({
+  cartCount,
+  countUnavailable,
+}: {
+  cartCount: number
+  countUnavailable: boolean
+}) {
   return (
     <Link
       href="/cart"
-      aria-label={`Cart${cartCount > 0 ? `, ${cartCount} items` : ""}`}
+      aria-label={
+        countUnavailable
+          ? "Cart, item count unavailable"
+          : `Cart${cartCount > 0 ? `, ${cartCount} items` : ""}`
+      }
       className="relative inline-flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ShoppingCart aria-hidden="true" className="size-5" />
@@ -103,6 +121,24 @@ function CartLink({ cartCount }: { cartCount: number }) {
   )
 }
 
+function getUpdatedCartQuantity(event: Event): number | null {
+  if (!(event instanceof CustomEvent)) return null
+
+  const detail: unknown = event.detail
+  if (
+    typeof detail !== "object" ||
+    detail === null ||
+    !("totalQuantity" in detail) ||
+    typeof detail.totalQuantity !== "number" ||
+    !Number.isSafeInteger(detail.totalQuantity) ||
+    detail.totalQuantity < 0
+  ) {
+    return null
+  }
+
+  return detail.totalQuantity
+}
+
 export function PublicNavbar({ cartCount }: PublicNavbarProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -113,6 +149,9 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
   const [signOutError, setSignOutError] = useState<string | null>(null)
   const [userProfileState, setUserProfileState] =
     useState<UserProfileState | null>(null)
+  const [cartCountState, setCartCountState] = useState<CartCountState | null>(
+    null
+  )
 
   useEffect(() => {
     if (
@@ -169,7 +208,53 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
         ? "Manager approval status"
         : "Account status"
     : "Dashboard"
+  const currentCartState =
+    cartCountState?.sessionId === sessionId ? cartCountState : null
+  const currentCartCount =
+    currentCartState?.status === "ready" ? currentCartState.count : cartCount
+  const cartCountUnavailable = currentCartState?.status === "error"
   const closeMobileMenu = () => setMobileMenuOpen(false)
+
+  useEffect(() => {
+    if (!sessionId || role !== "customer") return
+
+    let cancelled = false
+    void getCurrentCartSummary()
+      .then((cart) => {
+        if (!cancelled) {
+          setCartCountState({
+            sessionId,
+            status: "ready",
+            count: cart.totalQuantity,
+          })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCartCountState({ sessionId, status: "error" })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [role, sessionId])
+
+  useEffect(() => {
+    function handleCartUpdated(event: Event) {
+      const updatedQuantity = getUpdatedCartQuantity(event)
+      if (!sessionId || role !== "customer" || updatedQuantity === null) return
+
+      setCartCountState({
+        sessionId,
+        status: "ready",
+        count: updatedQuantity,
+      })
+    }
+
+    window.addEventListener(CART_UPDATED_EVENT, handleCartUpdated)
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, handleCartUpdated)
+    }
+  }, [role, sessionId])
 
   async function handleSignOut() {
     setIsSigningOut(true)
@@ -291,12 +376,22 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
-            {!isPending && session && <CartLink cartCount={cartCount} />}
+            {!isPending && session && role === "customer" && (
+              <CartLink
+                cartCount={currentCartCount}
+                countUnavailable={cartCountUnavailable}
+              />
+            )}
             {accountActions}
           </div>
 
           <div className="flex items-center gap-1 md:hidden">
-            {!isPending && session && <CartLink cartCount={cartCount} />}
+            {!isPending && session && role === "customer" && (
+              <CartLink
+                cartCount={currentCartCount}
+                countUnavailable={cartCountUnavailable}
+              />
+            )}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger
                 aria-label="Open navigation menu"
@@ -391,7 +486,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
           </div>
         </div>
       </header>
-      {(signOutError || profileError) && (
+      {(signOutError || profileError || cartCountUnavailable) && (
         <div className="gb-container space-y-1 py-2 text-sm text-destructive">
           {signOutError && <p role="alert">{signOutError}</p>}
           {profileError && (
@@ -399,6 +494,9 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
               Your account role and status could not be loaded. Dashboard
               access is temporarily unavailable.
             </p>
+          )}
+          {cartCountUnavailable && (
+            <p role="alert">Your basket count could not be loaded.</p>
           )}
         </div>
       )}

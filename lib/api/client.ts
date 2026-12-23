@@ -48,18 +48,23 @@ function errorCode(payload: unknown) {
 async function apiRequest<T>(
   path: string,
   parseData: (value: unknown) => T,
-  method: "GET" | "POST",
-  body?: Record<string, unknown>
+  method: "GET" | "POST" | "PUT",
+  body?: Record<string, unknown>,
+  requiresAuth = true
 ): Promise<T> {
-  const { data: tokenData, error: tokenError } = await authClient.token()
-  if (tokenError || !tokenData || typeof tokenData.token !== "string") {
-    throw new ApiClientError("Could not obtain an API access token.", 401)
+  let token: string | undefined
+  if (requiresAuth) {
+    const { data: tokenData, error: tokenError } = await authClient.token()
+    if (tokenError || !tokenData || typeof tokenData.token !== "string") {
+      throw new ApiClientError("Could not obtain an API access token.", 401)
+    }
+    token = tokenData.token
   }
 
   const headers: Record<string, string> = {
     Accept: "application/json",
-    Authorization: `Bearer ${tokenData.token}`,
   }
+  if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) {
     headers["Content-Type"] = "application/json"
   }
@@ -80,10 +85,11 @@ async function apiRequest<T>(
   try {
     payload = await response.json()
   } catch {
-    throw new ApiClientError(
-      "The API returned an invalid response.",
-      response.status
-    )
+    if (!response.ok) {
+      throw new ApiClientError("The API request could not be completed.", response.status)
+    }
+
+    throw new ApiClientError("The API returned an invalid response.", response.status)
   }
 
   if (!isRecord(payload) || payload.success !== true || !("data" in payload)) {
@@ -109,10 +115,25 @@ export function apiGet<T>(path: string, parseData: (value: unknown) => T) {
   return apiRequest(path, parseData, "GET")
 }
 
+export function apiPublicGet<T>(
+  path: string,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(path, parseData, "GET", undefined, false)
+}
+
 export function apiPost<T>(
   path: string,
   body: Record<string, unknown>,
   parseData: (value: unknown) => T
 ) {
   return apiRequest(path, parseData, "POST", body)
+}
+
+export function apiPut<T>(
+  path: string,
+  body: Record<string, unknown>,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(path, parseData, "PUT", body)
 }
