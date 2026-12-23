@@ -123,9 +123,15 @@ All successful and error bodies use JSON:
 | `FORBIDDEN` | 403 |
 | `NOT_FOUND` | 404 |
 | `EMAIL_ALREADY_EXISTS` | 409 |
+| `RESOURCE_CONFLICT` | 409 |
+| `MANAGER_NOT_ELIGIBLE` | 409 |
+| `STORE_ASSIGNMENT_CONFLICT` | 409 |
 | `ORDER_ALREADY_PAID` | 409 |
 | `CROSS_STORE_CART` | 422 |
+| `PRODUCT_NOT_AVAILABLE` | 422 |
+| `CATEGORY_NOT_AVAILABLE` | 422 |
 | `INSUFFICIENT_STOCK` | 422 |
+| `CART_TOTAL_OVERFLOW` | 422 |
 | `INVALID_ORDER_STATUS` | 422 |
 | `MANAGER_PENDING` | 403 |
 | `ACCOUNT_PENDING` | 403 |
@@ -256,30 +262,32 @@ Expected `data`:
 | `PATCH` | `/api/v1/admin/categories/:id` | Required | `admin` | Update category details |
 | `PATCH` | `/api/v1/admin/categories/:id/deactivate` | Required | `admin` | Deactivate a category |
 
-Query parameters for list: `page`, `limit`, `q`, `sort`.
+Query parameters for public and admin category lists: `page`, `limit`, `q`, and `sort`. `page` starts at 1; `limit` is bounded to 1–100; `q` searches category name, slug, and description; supported sorts are `createdAt:desc`, `name:asc`, and `name:desc`. The public list and detail routes return active categories only. Admin lists include inactive categories.
 
-Admin create/update fields are `name`, `slug`, `description`, and `imageUrl`. Create defaults the category to active. Deactivation is a soft state change; it does not delete categories, products, or historical order snapshots. Products in inactive categories are hidden from public product results and cart results, cannot be added or updated in carts, and cannot be ordered. Cart totals exclude hidden products.
+Admin create/update fields are `name`, `slug`, `description`, and `imageUrl`. Create requires `name` and `slug` and defaults the category to active. Names and slugs are at most 100 characters; slugs use lowercase letters, digits, and single hyphens. Descriptions are at most 500 characters and image URLs must use HTTP or HTTPS. Reject fields outside this allowlist; `isActive` changes only through the deactivate endpoint. Deactivation is a soft state change; it does not delete categories, products, or historical order snapshots. Products in inactive categories are hidden from public product results and cart results, cannot be added or updated in carts, and cannot be ordered. Cart totals exclude hidden products. Category slugs are unique.
 
 ### Public products
 
 | Method | Path | Auth | Role | Purpose |
 |---|---|---|---|---|
 | `GET` | `/api/v1/products` | Public | - | Search, filter, and paginate active products |
-| `GET` | `/api/v1/products/:id` | Public | - | Get one active product from an active store |
+| `GET` | `/api/v1/products/:id` | Public | - | Get one active product from an active store and category |
 
 List query parameters:
 
 | Parameter | Type | Constraints |
 |---|---|---|
-| `q` | string | Trimmed, reasonable maximum length |
+| `q` | string | Optional, trimmed, up to 100 characters; searches name, slug, and description |
 | `category` | ObjectId string | Optional |
 | `store` | ObjectId string | Optional |
-| `minPrice` | integer minor units | Non-negative |
-| `maxPrice` | integer minor units | Non-negative |
+| `minPrice` | integer minor units | Optional, non-negative; inclusive |
+| `maxPrice` | integer minor units | Optional, non-negative; inclusive |
 | `availability` | `in_stock \| out_of_stock` | Optional |
-| `page` | integer | Minimum 1 |
-| `limit` | integer | Bounded, for example 1–100 |
+| `page` | integer | Optional, minimum 1; defaults to 1 |
+| `limit` | integer | Optional, bounded 1–100; defaults to 20 |
 | `sort` | enum | `createdAt:desc`, `price:asc`, `price:desc`, `name:asc` |
+
+Filters are combined with AND. Price filtering and `price:asc`/`price:desc` sorting use the customer price: `discountPrice` when present, otherwise `price`. Sorting is deterministic, using `_id` as the tie-breaker. Invalid or unknown query parameters are rejected. The result list is returned in `data`, with pagination fields in `meta`.
 
 Product response fields:
 
@@ -302,12 +310,20 @@ Product response fields:
 
 The public API returns only active products whose store and category are active.
 
+Product `price`, `discountPrice`, and price filters are integer minor units. `price` must be a positive safe integer; optional `discountPrice` must be a non-negative integer less than `price`. `stock` is a non-negative integer. Product `unit` is a non-empty string of at most 30 characters. Product slugs are unique within each store.
+
 ### Stores
 
 | Method | Path | Auth | Role | Purpose |
 |---|---|---|---|---|
 | `GET` | `/api/v1/stores` | Public | - | List active stores for public discovery |
 | `GET` | `/api/v1/stores/:id` | Public | - | Get one active store |
+
+Public store reads return active stores and omit manager assignment details. Admin list reads include active and inactive stores.
+
+Admin store creation accepts `name`, `slug`, `managerId`, and optional string fields `description`, `address`, `contact`, and `status` (`active` or `inactive`; defaults to `active`). Store updates accept the same fields, all optional; `managerId` changes the assigned manager. Names and slugs are at most 100 characters; descriptions 500, addresses 300, and contacts 100. Reject unknown fields. Store slugs and manager assignments are unique.
+
+Only an active backend user with role `manager` and no existing `storeId` is eligible for assignment. The manager ID must be a MongoDB ObjectId. Creating a store and assigning the manager, or reassigning an existing store, updates the Store and User assignment atomically in a MongoDB transaction. Reassignment removes the prior manager's `storeId`. A manager cannot assign themselves; only admins can create or update these assignments.
 
 ### Cart
 
@@ -327,9 +343,9 @@ Add-to-cart request:
 }
 ```
 
-`PUT /api/v1/cart/items` sets the quantity to the submitted positive integer; it does not increment the existing quantity. The server verifies the product exists, is active, belongs to an active store, and has sufficient stock. The server recalculates current prices and totals rather than trusting submitted prices.
+`PUT /api/v1/cart/items` sets the quantity to the submitted positive safe integer; it does not increment the existing quantity. The requested quantity must not exceed current stock. The server verifies the product exists and is active, and belongs to an active store and category. Unavailable products return `PRODUCT_NOT_AVAILABLE`; insufficient stock returns `INSUFFICIENT_STOCK`. The server recalculates current prices and totals rather than trusting submitted prices.
 
-Cart contents are limited to one store. Mixed-store carts return `CROSS_STORE_CART`.
+Cart contents are limited to one store. Mixed-store carts return `CROSS_STORE_CART`. The cart persists only the customer, product references, and quantities; it does not snapshot prices or totals.
 
 `GET /api/v1/cart` returns current catalogue-derived line data:
 
@@ -359,7 +375,7 @@ Cart contents are limited to one store. Mixed-store carts return `CROSS_STORE_CA
 
 `subtotal` is the current pre-discount item sum; `total` is the current payable item sum. Delivery fees are calculated when an order is created and are not included in cart totals.
 Cart item `unitPrice` is the current pre-discount unit price, `discount` is the line's total discount, and `lineTotal` is the current payable amount for that line.
-Products in inactive categories are omitted from cart responses and totals; cart mutations and order creation reject such products.
+Inactive products and products in inactive stores or categories are omitted from cart responses and totals; cart mutations and order creation reject such products. Cart lines use integer minor units, and a total that cannot be represented safely as an integer returns `CART_TOTAL_OVERFLOW`.
 
 ### Orders
 
@@ -466,9 +482,11 @@ Create/update allowed fields are an explicit allowlist:
 - `stock`
 - `isActive`
 
-The server ignores or rejects `storeId`, ownership fields, and all client-authoritative role/status fields.
+Creation requires `categoryId`, `name`, `slug`, `description`, `imageUrl`, `unit`, `price`, and `stock`. `discountPrice` and `isActive` are optional; new products default to active. Updates accept any non-empty subset of the allowlisted fields. The category must exist and be active on creation or when changed. The server ignores or rejects `storeId`, ownership fields, and all client-authoritative role/status fields; it derives `storeId` from the authenticated manager's database-assigned store.
 
 Every manager product query is scoped to the authenticated manager's assigned store.
+
+`DELETE /api/v1/manager/products/:id` safely deactivates the owned product (`isActive: false`) rather than deleting it, preserving records that may be referenced by order history.
 
 ### Manager orders
 
