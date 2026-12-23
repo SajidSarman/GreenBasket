@@ -30,7 +30,11 @@ function parseUserProfile(value: unknown): UserProfile {
 }
 
 export function getCurrentUserRole() {
-  return apiGet("/users/me", (value) => parseUserProfile(value).role)
+  return getCurrentUserProfile().then((profile) => profile.role)
+}
+
+export function getCurrentUserProfile() {
+  return apiGet("/users/me", parseUserProfile)
 }
 
 export function createBackendUser(requestedRole: RegistrationRole) {

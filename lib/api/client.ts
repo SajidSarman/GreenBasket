@@ -9,7 +9,8 @@ type JsonRecord = Record<string, unknown>
 export class ApiClientError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly code?: string
   ) {
     super(message)
     this.name = "ApiClientError"
@@ -30,6 +31,18 @@ function errorMessage(payload: unknown) {
   }
 
   return "The API request failed."
+}
+
+function errorCode(payload: unknown) {
+  if (
+    isRecord(payload) &&
+    isRecord(payload.error) &&
+    typeof payload.error.code === "string"
+  ) {
+    return payload.error.code
+  }
+
+  return undefined
 }
 
 async function apiRequest<T>(
@@ -74,11 +87,19 @@ async function apiRequest<T>(
   }
 
   if (!isRecord(payload) || payload.success !== true || !("data" in payload)) {
-    throw new ApiClientError(errorMessage(payload), response.status)
+    throw new ApiClientError(
+      errorMessage(payload),
+      response.status,
+      errorCode(payload)
+    )
   }
 
   if (!response.ok) {
-    throw new ApiClientError(errorMessage(payload), response.status)
+    throw new ApiClientError(
+      errorMessage(payload),
+      response.status,
+      errorCode(payload)
+    )
   }
 
   return parseData(payload.data)

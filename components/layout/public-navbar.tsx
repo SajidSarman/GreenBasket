@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
   ChevronDown,
@@ -31,20 +31,27 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
-import { getCurrentUserRole, type UserRole } from "@/lib/api/users"
+import { ApiClientError } from "@/lib/api/client"
+import {
+  getCurrentUserProfile,
+  type UserProfile,
+  type UserRole,
+} from "@/lib/api/users"
+import { dashboardPaths } from "@/lib/dashboard-routes"
+import { getSafeRedirectPath } from "@/lib/auth-redirect"
 
 type PublicNavbarProps = {
   cartCount: number
 }
 
-type UserRoleState =
-  | { sessionId: string; status: "ready"; role: UserRole }
+type UserProfileState =
+  | { sessionId: string; status: "ready"; profile: UserProfile }
   | { sessionId: string; status: "error" }
 
-const dashboardPaths: Record<UserRole, string> = {
-  customer: "/customer/dashboard",
-  manager: "/manager/dashboard",
-  admin: "/admin/dashboard",
+const dashboardLabels: Record<UserRole, string> = {
+  customer: "Customer dashboard",
+  manager: "Manager dashboard",
+  admin: "Admin dashboard",
 }
 
 function isActivePath(pathname: string, href: string) {
@@ -98,40 +105,70 @@ function CartLink({ cartCount }: { cartCount: number }) {
 
 export function PublicNavbar({ cartCount }: PublicNavbarProps) {
   const pathname = usePathname()
+  const router = useRouter()
   const { data: session, isPending } = authClient.useSession()
   const sessionId = session?.session.id
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
-  const [userRoleState, setUserRoleState] = useState<UserRoleState | null>(null)
+  const [userProfileState, setUserProfileState] =
+    useState<UserProfileState | null>(null)
 
   useEffect(() => {
-    if (!sessionId) return
+    if (
+      !sessionId ||
+      pathname === "/login" ||
+      pathname === "/register" ||
+      pathname === "/register/complete"
+    ) {
+      return
+    }
 
     let cancelled = false
-    void getCurrentUserRole()
-      .then((role) => {
+    void getCurrentUserProfile()
+      .then((profile) => {
         if (!cancelled) {
-          setUserRoleState({ sessionId, status: "ready", role })
+          setUserProfileState({ sessionId, status: "ready", profile })
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
-          setUserRoleState({ sessionId, status: "error" })
+          if (
+            error instanceof ApiClientError &&
+            error.code === "USER_NOT_REGISTERED"
+          ) {
+            const callbackURL = getSafeRedirectPath(pathname)
+            router.replace(
+              `/register/complete?callbackURL=${encodeURIComponent(callbackURL)}`
+            )
+            return
+          }
+
+          setUserProfileState({ sessionId, status: "error" })
         }
       })
 
     return () => {
       cancelled = true
     }
-  }, [sessionId])
+  }, [pathname, router, sessionId])
 
-  const currentRoleState =
-    userRoleState?.sessionId === sessionId ? userRoleState : null
-  const role =
-    currentRoleState?.status === "ready" ? currentRoleState.role : null
-  const profileError = currentRoleState?.status === "error"
+  const currentProfileState =
+    userProfileState?.sessionId === sessionId ? userProfileState : null
+  const profile =
+    currentProfileState?.status === "ready"
+      ? currentProfileState.profile
+      : null
+  const role = profile?.role ?? null
+  const profileError = currentProfileState?.status === "error"
   const dashboardHref = role ? dashboardPaths[role] : null
+  const dashboardLabel = profile
+    ? profile.status === "active"
+      ? dashboardLabels[profile.role]
+      : profile.role === "manager" && profile.status === "pending"
+        ? "Manager approval status"
+        : "Account status"
+    : "Dashboard"
   const closeMobileMenu = () => setMobileMenuOpen(false)
 
   async function handleSignOut() {
@@ -165,7 +202,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
           href={dashboardHref}
           className="rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Dashboard
+          {dashboardLabel}
         </Link>
       )}
       <DropdownMenu>
@@ -194,7 +231,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
           {dashboardHref && (
             <DropdownMenuItem render={<Link href={dashboardHref} />}>
               <ShoppingBasket aria-hidden="true" />
-              Dashboard
+              {dashboardLabel}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
@@ -305,7 +342,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
                             pathname={pathname}
                             onClick={closeMobileMenu}
                           >
-                            Dashboard
+                            {dashboardLabel}
                           </NavLink>
                         )}
                         <NavLink
@@ -359,8 +396,8 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
           {signOutError && <p role="alert">{signOutError}</p>}
           {profileError && (
             <p role="alert">
-              Your account role could not be loaded. Dashboard access is
-              temporarily unavailable.
+              Your account role and status could not be loaded. Dashboard
+              access is temporarily unavailable.
             </p>
           )}
         </div>

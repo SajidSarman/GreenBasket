@@ -16,7 +16,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { toast } from "@/components/ui/toast"
-import { createBackendUser, type RegistrationRole } from "@/lib/api/users"
+import { ApiClientError } from "@/lib/api/client"
+import {
+  createBackendUser,
+  getCurrentUserProfile,
+  type RegistrationRole,
+} from "@/lib/api/users"
 import { getSafeRedirectPath } from "@/lib/auth-redirect"
 import { signIn, signInWithGoogle, signUp } from "@/lib/auth-client"
 
@@ -260,6 +265,20 @@ export function AuthForm({ mode }: AuthFormProps) {
             "Check your email and password, then try again."
           )
           return
+        }
+
+        try {
+          await getCurrentUserProfile()
+        } catch (error) {
+          if (
+            error instanceof ApiClientError &&
+            error.code === "USER_NOT_REGISTERED"
+          ) {
+            router.replace(
+              `/register/complete?callbackURL=${encodeURIComponent(callbackURL)}`
+            )
+            return
+          }
         }
       }
 

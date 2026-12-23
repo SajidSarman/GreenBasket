@@ -64,7 +64,7 @@ export function GoogleRegistrationCompletion({
       <section className="gb-container flex w-full justify-center">
         <Card className="w-full max-w-xl">
           <CardHeader>
-            <p className="gb-eyebrow">Google account connected</p>
+            <p className="gb-eyebrow">Account connected</p>
             <CardTitle className="text-2xl sm:text-3xl">
               Finish your GreenBasket profile
             </CardTitle>
