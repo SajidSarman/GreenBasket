@@ -48,7 +48,7 @@ function errorCode(payload: unknown) {
 async function apiRequest<T>(
   path: string,
   parseResponse: (data: unknown, meta: unknown) => T,
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   body?: Record<string, unknown>,
   requiresAuth = true
 ): Promise<T> {
@@ -155,4 +155,11 @@ export function apiPut<T>(
   parseData: (value: unknown) => T
 ) {
   return apiRequest(path, (data) => parseData(data), "PUT", body)
+}
+
+export function apiDelete<T>(
+  path: string,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(path, (data) => parseData(data), "DELETE")
 }
