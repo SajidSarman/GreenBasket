@@ -46,10 +46,6 @@ import {
 import { dashboardPaths } from "@/lib/dashboard-routes"
 import { getSafeRedirectPath } from "@/lib/auth-redirect"
 
-type PublicNavbarProps = {
-  cartCount: number
-}
-
 type UserProfileState =
   | { sessionId: string; status: "ready"; profile: UserProfile }
   | { sessionId: string; status: "error" }
@@ -210,7 +206,7 @@ function getUpdatedCartQuantity(event: Event): number | null {
   return detail.totalQuantity
 }
 
-export function PublicNavbar({ cartCount }: PublicNavbarProps) {
+export function PublicNavbar() {
   const pathname = usePathname()
   const router = useRouter()
   const { data: session, isPending } = authClient.useSession()
@@ -282,7 +278,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
   const currentCartState =
     cartCountState?.sessionId === sessionId ? cartCountState : null
   const currentCartCount =
-    currentCartState?.status === "ready" ? currentCartState.count : cartCount
+    currentCartState?.status === "ready" ? currentCartState.count : 0
   const cartCountUnavailable = currentCartState?.status === "error"
   const closeMobileMenu = () => setMobileMenuOpen(false)
 

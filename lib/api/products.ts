@@ -2,6 +2,8 @@ import { apiPublicGet, apiPublicGetWithMeta } from "@/lib/api/client"
 
 export type Product = {
   id: string
+  storeId: string
+  categoryId: string
   storeName: string
   categoryName: string
   name: string
@@ -58,6 +60,8 @@ function parseProduct(value: unknown): Product {
   }
 
   const id = value._id
+  const storeId = value.storeId
+  const categoryId = value.categoryId
   const storeName = value.storeName
   const categoryName = value.categoryName
   const name = value.name
@@ -69,6 +73,12 @@ function parseProduct(value: unknown): Product {
 
   if (!isNonEmptyString(id)) {
     throw new Error("The product response is missing a valid _id.")
+  }
+  if (!isNonEmptyString(storeId)) {
+    throw new Error("The product response is missing a valid storeId.")
+  }
+  if (!isNonEmptyString(categoryId)) {
+    throw new Error("The product response is missing a valid categoryId.")
   }
   if (!isNonEmptyString(storeName)) {
     throw new Error("The product response is missing a valid storeName.")
@@ -125,6 +135,8 @@ function parseProduct(value: unknown): Product {
 
   return {
     id,
+    storeId,
+    categoryId,
     storeName,
     categoryName,
     name,
@@ -220,6 +232,10 @@ export function getShopProducts(filters: ProductListFilters) {
     products: data,
     ...parsePaginationMeta(meta),
   }))
+}
+
+export function getProductById(productId: string) {
+  return apiPublicGet(`/products/${encodeURIComponent(productId)}`, parseProduct)
 }
 
 export function getFeaturedProducts() {

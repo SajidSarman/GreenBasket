@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   BadgePercent,
@@ -19,15 +20,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import {
@@ -104,7 +96,8 @@ export function ProductCard({
       }
 
       await setCartItemQuantity(product.id, nextQuantity)
-      publishCartQuantity(cart.totalQuantity + 1)
+      const updatedCart = await getCurrentCartSummary()
+      publishCartQuantity(updatedCart.totalQuantity)
       toast.add({
         title: "Added to your cart",
         description: `${product.name} is in your cart.`,
@@ -128,26 +121,32 @@ export function ProductCard({
   return (
     <Card className="h-full transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none">
       <div className="mx-5 mt-5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-muted text-primary">
-        {!imageFailed ? (
-          /* eslint-disable-next-line @next/next/no-img-element -- Product images use backend-provided dynamic hosts; avoid enabling an unrestricted Next image host pattern. */
-          <img
-            src={product.imageUrl}
-            alt={product.name}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImageFailed(true)}
-            className="size-full object-cover"
-          />
-        ) : (
-          <span aria-hidden="true">
-            {hasDiscount ? (
-              <BadgePercent className="size-14" strokeWidth={1.3} />
-            ) : (
-              <PackageOpen className="size-14" strokeWidth={1.3} />
-            )}
-          </span>
-        )}
+        <Link
+          href={`/shop/${product.id}`}
+          aria-label={`View details for ${product.name}`}
+          className="flex size-full items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {!imageFailed ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- Product images use backend-provided dynamic hosts; avoid enabling an unrestricted Next image host pattern. */
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImageFailed(true)}
+              className="size-full object-cover"
+            />
+          ) : (
+            <span aria-hidden="true">
+              {hasDiscount ? (
+                <BadgePercent className="size-14" strokeWidth={1.3} />
+              ) : (
+                <PackageOpen className="size-14" strokeWidth={1.3} />
+              )}
+            </span>
+          )}
+        </Link>
       </div>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
@@ -162,7 +161,12 @@ export function ProductCard({
           )}
         </div>
         <CardTitle className="line-clamp-2 min-h-12 text-lg font-semibold">
-          {product.name}
+          <Link
+            href={`/shop/${product.id}`}
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {product.name}
+          </Link>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3">
@@ -206,57 +210,14 @@ export function ProductCard({
           {!isAvailable ? "Out of stock" : isAdding ? "Adding…" : "Add to cart"}
         </Button>
         {showDetails && (
-          <Dialog>
-            <DialogTrigger
-              render={
-                <Button type="button" variant="outline" className="w-full" />
-              }
-            >
-              View Details
-            </DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>{product.name}</DialogTitle>
-                <DialogDescription>{product.description}</DialogDescription>
-              </DialogHeader>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-sm text-muted-foreground">Store</dt>
-                  <dd className="mt-1 font-medium">{product.storeName}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Category</dt>
-                  <dd className="mt-1 font-medium">{product.categoryName}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Unit</dt>
-                  <dd className="mt-1 font-medium">{product.unit}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">
-                    Availability
-                  </dt>
-                  <dd className="mt-1 font-medium">
-                    {isAvailable
-                      ? `${product.stock} ${product.unit} in stock`
-                      : "Out of stock"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Price</dt>
-                  <dd className="mt-1 font-medium">
-                    {formatPrice(product.discountPrice ?? product.price)}
-                    {hasDiscount && (
-                      <span className="ml-2 text-sm text-muted-foreground line-through">
-                        {formatPrice(product.price)}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              <DialogFooter showCloseButton />
-            </DialogContent>
-          </Dialog>
+          <Button
+            render={<Link href={`/shop/${product.id}`} />}
+            nativeButton={false}
+            variant="outline"
+            className="w-full"
+          >
+            View Details
+          </Button>
         )}
       </CardFooter>
     </Card>
