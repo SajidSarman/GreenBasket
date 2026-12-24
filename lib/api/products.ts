@@ -110,7 +110,7 @@ function parseProduct(value: unknown): Product {
   }
 
   let discountPrice: number | undefined
-  if (value.discountPrice !== undefined) {
+  if (value.discountPrice !== undefined && value.discountPrice !== null) {
     const candidateDiscountPrice = value.discountPrice
     if (
       !isSafeInteger(candidateDiscountPrice, 0) ||

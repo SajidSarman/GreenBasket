@@ -76,7 +76,8 @@ export function ProductCard({
   const [isAdding, setIsAdding] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
   const isAvailable = product.stock > 0
-  const hasDiscount = product.discountPrice !== undefined
+  const hasDiscount =
+    product.discountPrice !== undefined && product.discountPrice !== null
 
   async function handleAddToCart() {
     if (sessionPending) return
