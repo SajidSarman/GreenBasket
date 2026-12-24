@@ -1,35 +1,194 @@
 import Link from "next/link"
-import { Sprout } from "lucide-react"
+import { Clock3, Mail, MapPin, Phone, Sprout } from "lucide-react"
+
+import {
+  FacebookIcon,
+  InstagramIcon,
+  XIcon,
+  YoutubeIcon,
+} from "@/components/social-icons"
+import { PaymentMethodTile } from "@/components/layout/payment-method-tile"
+import { publicSiteDetails } from "@/lib/public-site-constants"
+
+const socialIcons = {
+  Facebook: FacebookIcon,
+  Instagram: InstagramIcon,
+  YouTube: YoutubeIcon,
+  X: XIcon,
+}
+
+const paymentMethods = [
+  {
+    name: "Cash on Delivery",
+    src: "/payments/cash-on-delivery.svg",
+  },
+  { name: "Visa", src: "/payments/visa.png" },
+  { name: "Mastercard", src: "/payments/mastercard.svg" },
+]
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="gb-container flex flex-col gap-5 py-8 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          href="/"
-          aria-label="GreenBasket home"
-          className="inline-flex w-fit items-center gap-2 rounded-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Sprout aria-hidden="true" className="size-5 text-primary" />
-          <span className="font-heading font-semibold">GreenBasket</span>
-        </Link>
-        <nav aria-label="Footer navigation" className="flex flex-wrap gap-2">
-          <Link
-            href="/"
-            className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Home
-          </Link>
-          <Link
-            href="/shop"
-            className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Shop
-          </Link>
-        </nav>
-        <p className="text-sm text-muted-foreground">
-          © {new Date().getFullYear()} GreenBasket
-        </p>
+    <footer className="border-t border-border/80 bg-card">
+      <div className="gb-container py-14 sm:py-16 lg:py-20">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+          <div>
+            <Link
+              href="/"
+              aria-label="GreenBasket home"
+              className="inline-flex w-fit items-center gap-2 rounded-lg text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Sprout aria-hidden="true" className="size-5" />
+              </span>
+              <span className="font-heading text-lg font-bold tracking-tight">
+                GreenBasket
+              </span>
+            </Link>
+            <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
+              Fresh finds from local stores, brought to your door with care.
+            </p>
+          </div>
+
+          <nav aria-label="Footer navigation">
+            <h2 className="font-heading text-lg font-semibold">Navigation</h2>
+            <ul className="mt-4 space-y-3">
+              <li>
+                <Link
+                  href="/"
+                  className="rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop"
+                  className="rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Shop
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          <div>
+            <h2 className="font-heading text-lg font-semibold">Contact</h2>
+            <ul className="mt-4 space-y-4">
+              <li>
+                <a
+                  href={publicSiteDetails.phone.href}
+                  className="inline-flex items-center gap-3 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Phone
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-primary"
+                  />
+                  <span>{publicSiteDetails.phone.display}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={publicSiteDetails.email.href}
+                  className="inline-flex items-center gap-3 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Mail
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-primary"
+                  />
+                  <span>{publicSiteDetails.email.display}</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="font-heading text-lg font-semibold">
+              Location &amp; Hours
+            </h2>
+            <ul className="mt-4 space-y-4">
+              <li className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+                <MapPin
+                  aria-hidden="true"
+                  className="mt-1 size-4 shrink-0 text-primary"
+                />
+                <span>{publicSiteDetails.address}</span>
+              </li>
+              <li className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+                <Clock3
+                  aria-hidden="true"
+                  className="mt-1 size-4 shrink-0 text-primary"
+                />
+                <span>Delivery: {publicSiteDetails.deliveryHours}</span>
+              </li>
+            </ul>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {publicSiteDetails.socialLinks.map((social) => {
+                const Icon = socialIcons[social.label]
+
+                return (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    aria-label={`${social.label} (demo link)`}
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Icon className="size-4" />
+                  </a>
+                )
+              })}
+            </div>
+            <section className="mt-6" aria-labelledby="payment-methods-heading">
+              <h2
+                id="payment-methods-heading"
+                className="font-heading text-lg font-semibold"
+              >
+                Payment Methods
+              </h2>
+              <div
+                role="group"
+                aria-label="Accepted payment methods"
+                className="mt-3 flex flex-wrap gap-2"
+              >
+                {paymentMethods.map((paymentMethod) => (
+                  <PaymentMethodTile
+                    key={paymentMethod.name}
+                    name={paymentMethod.name}
+                    src={paymentMethod.src}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Secure card payments by Stripe
+              </p>
+            </section>
+          </div>
+        </div>
+
+        <div className="mt-12 flex flex-col gap-5 border-t border-border/80 pt-6 lg:flex-row lg:items-center lg:justify-between">
+          <p className="text-sm text-muted-foreground">
+            © {new Date().getFullYear()} GreenBasket. All rights reserved.
+          </p>
+          <nav aria-label="Legal">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <li>
+                <Link
+                  href="/terms"
+                  className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Terms
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/privacy"
+                  className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Privacy
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </div>
       </div>
     </footer>
   )

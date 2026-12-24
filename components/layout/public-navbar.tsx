@@ -1,19 +1,21 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
 import {
   ChevronDown,
   CircleUserRound,
   LogOut,
   Menu,
+  Search,
   ShoppingBasket,
   ShoppingCart,
   Sprout,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,6 +123,75 @@ function CartLink({
   )
 }
 
+function NavbarSearch({
+  onSearch,
+  onComplete,
+}: {
+  onSearch: (query: string) => void
+  onComplete?: () => void
+}) {
+  const searchParams = useSearchParams()
+  const query = searchParams.get("q") ?? ""
+
+  return (
+    <NavbarSearchForm
+      key={query}
+      initialQuery={query}
+      onSearch={onSearch}
+      onComplete={onComplete}
+    />
+  )
+}
+
+function NavbarSearchForm({
+  initialQuery,
+  onSearch,
+  onComplete,
+}: {
+  initialQuery: string
+  onSearch: (query: string) => void
+  onComplete?: () => void
+}) {
+  const [query, setQuery] = useState(initialQuery)
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmedQuery = query.trim().slice(0, 100)
+    setQuery(trimmedQuery)
+    onSearch(trimmedQuery)
+    onComplete?.()
+  }
+
+  return (
+    <form
+      role="search"
+      aria-label="Search products"
+      onSubmit={submitSearch}
+      className="relative w-full"
+    >
+      <Input
+        type="search"
+        name="q"
+        maxLength={100}
+        aria-label="Search products"
+        placeholder="Search products"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className="pr-10"
+      />
+      <Button
+        type="submit"
+        variant="ghost"
+        size="icon"
+        aria-label="Search"
+        className="absolute top-1/2 right-1 size-8 -translate-y-1/2"
+      >
+        <Search aria-hidden="true" className="size-4" />
+      </Button>
+    </form>
+  )
+}
+
 function getUpdatedCartQuantity(event: Event): number | null {
   if (!(event instanceof CustomEvent)) return null
 
@@ -214,6 +285,11 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
     currentCartState?.status === "ready" ? currentCartState.count : cartCount
   const cartCountUnavailable = currentCartState?.status === "error"
   const closeMobileMenu = () => setMobileMenuOpen(false)
+
+  function handleProductSearch(searchTerm: string) {
+    const query = searchTerm.trim().slice(0, 100)
+    router.push(query ? `/shop?q=${encodeURIComponent(query)}` : "/shop")
+  }
 
   useEffect(() => {
     if (!sessionId || role !== "customer") return
@@ -366,7 +442,10 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
             </span>
           </Link>
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+          <nav
+            aria-label="Main navigation"
+            className="hidden items-center gap-1 lg:flex"
+          >
             <NavLink href="/" pathname={pathname}>
               Home
             </NavLink>
@@ -375,7 +454,15 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
             </NavLink>
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden max-w-xs min-w-[10rem] flex-1 lg:flex">
+            <Suspense
+              fallback={<div aria-hidden="true" className="h-10 w-full" />}
+            >
+              <NavbarSearch onSearch={handleProductSearch} />
+            </Suspense>
+          </div>
+
+          <div className="hidden items-center gap-2 lg:flex">
             {!isPending && session && role === "customer" && (
               <CartLink
                 cartCount={currentCartCount}
@@ -385,7 +472,7 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
             {accountActions}
           </div>
 
-          <div className="flex items-center gap-1 md:hidden">
+          <div className="flex items-center gap-1 lg:hidden">
             {!isPending && session && role === "customer" && (
               <CartLink
                 cartCount={currentCartCount}
@@ -410,6 +497,18 @@ export function PublicNavbar({ cartCount }: PublicNavbarProps) {
                     Browse the marketplace and manage your account.
                   </SheetDescription>
                 </SheetHeader>
+                <div className="px-4 pt-4">
+                  <Suspense
+                    fallback={
+                      <div aria-hidden="true" className="h-10 w-full" />
+                    }
+                  >
+                    <NavbarSearch
+                      onSearch={handleProductSearch}
+                      onComplete={closeMobileMenu}
+                    />
+                  </Suspense>
+                </div>
                 <nav
                   aria-label="Mobile navigation"
                   className="flex flex-col gap-1 p-4"

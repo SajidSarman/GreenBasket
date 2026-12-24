@@ -1,4 +1,4 @@
-import { apiPublicGet } from "@/lib/api/client"
+import { apiPublicGet, apiPublicGetWithMeta } from "@/lib/api/client"
 
 export type Product = {
   id: string
@@ -11,6 +11,29 @@ export type Product = {
   price: number
   discountPrice?: number
   stock: number
+}
+
+export type ProductCategory = {
+  id: string
+  name: string
+}
+
+export type ProductListFilters = {
+  q: string
+  category?: string
+  minPrice?: number
+  maxPrice?: number
+  availability?: "in_stock" | "out_of_stock"
+  page: number
+  limit: number
+}
+
+export type ProductListPage = {
+  products: Product[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -120,6 +143,83 @@ function parseProducts(value: unknown): Product[] {
   }
 
   return value.map(parseProduct)
+}
+
+function parseCategories(value: unknown): ProductCategory[] {
+  const categories =
+    isRecord(value) && Array.isArray(value.items) ? value.items : value
+
+  if (!Array.isArray(categories)) {
+    throw new Error("The category list response is invalid.")
+  }
+
+  return categories.map((category) => {
+    if (
+      !isRecord(category) ||
+      !isNonEmptyString(category._id) ||
+      !isNonEmptyString(category.name)
+    ) {
+      throw new Error("The category response is missing a valid _id or name.")
+    }
+
+    return { id: category._id, name: category.name }
+  })
+}
+
+function parsePaginationMeta(value: unknown) {
+  if (
+    !isRecord(value) ||
+    !isSafeInteger(value.page, 1) ||
+    !isSafeInteger(value.limit, 1) ||
+    !isSafeInteger(value.total, 0) ||
+    !isSafeInteger(value.totalPages, 0)
+  ) {
+    throw new Error("The product pagination response is invalid.")
+  }
+
+  return {
+    page: value.page,
+    limit: value.limit,
+    total: value.total,
+    totalPages: value.totalPages,
+  }
+}
+
+export function getProductCategories() {
+  const query = new URLSearchParams({
+    limit: "100",
+    sort: "name:asc",
+  })
+
+  return apiPublicGet(`/categories?${query.toString()}`, parseCategories)
+}
+
+export function getShopProducts(filters: ProductListFilters) {
+  const query = new URLSearchParams({
+    page: String(filters.page),
+    limit: String(filters.limit),
+    sort: "createdAt:desc",
+  })
+
+  if (filters.q) query.set("q", filters.q)
+  if (filters.category) query.set("category", filters.category)
+  if (filters.minPrice !== undefined) {
+    query.set("minPrice", String(filters.minPrice))
+  }
+  if (filters.maxPrice !== undefined) {
+    query.set("maxPrice", String(filters.maxPrice))
+  }
+  if (filters.availability) {
+    query.set("availability", filters.availability)
+  }
+
+  return apiPublicGetWithMeta(
+    `/products?${query.toString()}`,
+    parseProducts
+  ).then(({ data, meta }) => ({
+    products: data,
+    ...parsePaginationMeta(meta),
+  }))
 }
 
 export function getFeaturedProducts() {

@@ -47,7 +47,7 @@ function errorCode(payload: unknown) {
 
 async function apiRequest<T>(
   path: string,
-  parseData: (value: unknown) => T,
+  parseResponse: (data: unknown, meta: unknown) => T,
   method: "GET" | "POST" | "PUT",
   body?: Record<string, unknown>,
   requiresAuth = true
@@ -86,10 +86,16 @@ async function apiRequest<T>(
     payload = await response.json()
   } catch {
     if (!response.ok) {
-      throw new ApiClientError("The API request could not be completed.", response.status)
+      throw new ApiClientError(
+        "The API request could not be completed.",
+        response.status
+      )
     }
 
-    throw new ApiClientError("The API returned an invalid response.", response.status)
+    throw new ApiClientError(
+      "The API returned an invalid response.",
+      response.status
+    )
   }
 
   if (!isRecord(payload) || payload.success !== true || !("data" in payload)) {
@@ -108,18 +114,31 @@ async function apiRequest<T>(
     )
   }
 
-  return parseData(payload.data)
+  return parseResponse(payload.data, payload.meta)
 }
 
 export function apiGet<T>(path: string, parseData: (value: unknown) => T) {
-  return apiRequest(path, parseData, "GET")
+  return apiRequest(path, (data) => parseData(data), "GET")
 }
 
 export function apiPublicGet<T>(
   path: string,
   parseData: (value: unknown) => T
 ) {
-  return apiRequest(path, parseData, "GET", undefined, false)
+  return apiRequest(path, (data) => parseData(data), "GET", undefined, false)
+}
+
+export function apiPublicGetWithMeta<T>(
+  path: string,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(
+    path,
+    (data, meta) => ({ data: parseData(data), meta }),
+    "GET",
+    undefined,
+    false
+  )
 }
 
 export function apiPost<T>(
@@ -127,7 +146,7 @@ export function apiPost<T>(
   body: Record<string, unknown>,
   parseData: (value: unknown) => T
 ) {
-  return apiRequest(path, parseData, "POST", body)
+  return apiRequest(path, (data) => parseData(data), "POST", body)
 }
 
 export function apiPut<T>(
@@ -135,5 +154,5 @@ export function apiPut<T>(
   body: Record<string, unknown>,
   parseData: (value: unknown) => T
 ) {
-  return apiRequest(path, parseData, "PUT", body)
+  return apiRequest(path, (data) => parseData(data), "PUT", body)
 }
