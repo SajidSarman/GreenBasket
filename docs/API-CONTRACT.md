@@ -234,7 +234,7 @@ Email/password and Google OAuth both use the same flow: Better Auth first authen
 }
 ```
 
-Only `name`, `photoUrl`, and `deliveryAddress` are editable here. Reject other fields, including `email`, `role`, `status`, `authSubject`, and `storeId`. `name` and `photoUrl` retain their existing rules. A pending or disabled user receives `403`; role, status, and manager assignment changes use separate authorized admin workflows.
+Only `name`, `photoUrl`, and `deliveryAddress` are editable here. Reject other fields, including `email`, `role`, `status`, `authSubject`, and `storeId`. `name` and `photoUrl` retain their existing rules. A pending or disabled user receives `403`; role, status, and manager assignment changes use separate authorized admin workflows. Send `"photoUrl": null` to remove the saved photo; the PATCH response returns the updated public profile with `photoUrl` either the saved URL or `null`.
 
 `deliveryAddress` may be set only by an active `customer`; active managers and admins receive `403 FORBIDDEN` when including it in a PATCH request. To set it, provide all five fields with non-empty trimmed strings and no control characters, using the same limits as order delivery details: `recipientName` up to 100 characters, `phone` up to 30, `address` up to 300, `city` up to 100, and `area` up to 100. Unknown or missing delivery-address fields (including `notes`) are rejected with `400 VALIDATION_ERROR`. Send `"deliveryAddress": null` to clear the saved address; the PATCH response returns the updated public profile with `deliveryAddress` either the saved object or `null`.
 
@@ -555,6 +555,8 @@ Creation requires `categoryId`, `name`, `slug`, `description`, `imageUrl`, `unit
 
 Every manager product query is scoped to the authenticated manager's assigned store.
 
+Manager product list, create, update, and deactivate responses use the same Product response fields as public products, including `storeName` and `categoryName`.
+
 `DELETE /api/v1/manager/products/:id` safely deactivates the owned product (`isActive: false`) rather than deleting it, preserving records that may be referenced by order history.
 
 ### Manager orders
@@ -789,6 +791,8 @@ The response `data` fields are:
 - `currency`: the ISO 4217 currency code.
 
 The response does not include `paymentStatus`, `paidAt`, or any client-trusted payment state; payment confirmation still comes only from verified Stripe webhooks.
+
+The checkout endpoint is rate limited to **10 checkouts per 60-second window per authenticated customer**. The limit is enforced in memory per server process and returns `429 RATE_LIMITED` with a `Retry-After` header in seconds when exhausted.
 
 The server verifies order ownership and recalculates the payable amount before creating a provider session. Browser-provided amount, currency, discount, payment status, and email are rejected. Stripe Checkout Session `customer_email` is taken only from the authenticated backend user record, never from the request body or JWT email claims.
 

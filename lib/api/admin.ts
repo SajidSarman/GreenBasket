@@ -70,9 +70,9 @@ export type CreateAdminStoreInput = {
   name: string
   slug: string
   managerId: string
-  description?: string
-  address?: string
-  contact?: string
+  description?: string | null
+  address?: string | null
+  contact?: string | null
   status?: AdminStoreStatus
 }
 
@@ -80,9 +80,9 @@ export type UpdateAdminStoreInput = {
   name?: string
   slug?: string
   managerId?: string
-  description?: string
-  address?: string
-  contact?: string
+  description?: string | null
+  address?: string | null
+  contact?: string | null
   status?: AdminStoreStatus
 }
 
@@ -117,15 +117,15 @@ export type AdminCategoryPage = {
 export type CreateAdminCategoryInput = {
   name: string
   slug: string
-  description?: string
-  imageUrl?: string
+  description?: string | null
+  imageUrl?: string | null
 }
 
 export type UpdateAdminCategoryInput = {
   name?: string
   slug?: string
-  description?: string
-  imageUrl?: string
+  description?: string | null
+  imageUrl?: string | null
 }
 
 export type AdminTransaction = {

@@ -240,10 +240,7 @@ export function AdminCategoryFormDialog({
       errors.description = "Description must be 500 characters or fewer."
     }
 
-    if (isEditing && originalImageUrl && !imageUrl) {
-      errors.imageUrl =
-        "This category already has an image. Upload a new image or keep the current URL."
-    } else if (imageUrl && !isSafeHttpUrl(imageUrl)) {
+    if (imageUrl && !isSafeHttpUrl(imageUrl)) {
       errors.imageUrl = "Enter a valid http or https image URL."
     }
 
@@ -263,7 +260,7 @@ export function AdminCategoryFormDialog({
           changes.description = description
         }
         if (imageUrl !== originalImageUrl) {
-          changes.imageUrl = imageUrl
+          changes.imageUrl = imageUrl ? imageUrl : null
         }
 
         if (Object.keys(changes).length === 0) {
@@ -378,7 +375,19 @@ export function AdminCategoryFormDialog({
                         ? "Replace with uploaded image"
                         : "Upload image"}
                   </Button>
-                  {imageUploadName && !isUploading && (
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     disabled={isBusy || !values.imageUrl}
+                     onClick={() => {
+                       updateField("imageUrl", "")
+                       setImageUploadName("")
+                     }}
+                   >
+                     Remove
+                   </Button>
+                   {imageUploadName && !isUploading && (
                     <span className="min-w-0 truncate text-xs text-muted-foreground">
                       Uploaded {imageUploadName}
                     </span>

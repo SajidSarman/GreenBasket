@@ -244,6 +244,8 @@ function ProfileDetailsForm({
       const input: UpdateUserProfileInput = { name: trimmedName }
       if (trimmedPhotoUrl) {
         input.photoUrl = trimmedPhotoUrl
+      } else if (profile.photoUrl) {
+        input.photoUrl = null
       }
 
       const updatedProfile = await updateCurrentUserProfile(input)
@@ -357,6 +359,24 @@ function ProfileDetailsForm({
               Enter an http or https image URL. Leave blank to keep your current
               photo.
             </p>
+            {profile.photoUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSaving || !canEdit}
+                onClick={() => {
+                  setPhotoUrl("")
+                  setFieldErrors((current) => ({
+                    ...current,
+                    photoUrl: undefined,
+                  }))
+                  setSavedMessage(null)
+                }}
+              >
+                Remove photo
+              </Button>
+            )}
             {fieldErrors.photoUrl && (
               <p
                 id="profile-photo-url-error"

@@ -23,7 +23,7 @@ export type UserProfile = {
 
 export type UpdateUserProfileInput = {
   name?: string
-  photoUrl?: string
+  photoUrl?: string | null
   deliveryAddress?: SavedDeliveryAddress | null
 }
 
