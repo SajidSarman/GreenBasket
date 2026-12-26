@@ -34,9 +34,9 @@ export function PublicFooter() {
               aria-label="GreenBasket home"
               className="inline-flex w-fit items-center gap-2 rounded-lg text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Sprout aria-hidden="true" className="size-5" />
-              </span>
+              {/* <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"> */}
+                <Sprout aria-hidden="true" className="size-5" strokeWidth={2.5} />
+              {/* </span> */}
               <span className="font-heading text-lg font-bold tracking-tight">
                 GreenBasket
               </span>
@@ -146,7 +146,7 @@ export function PublicFooter() {
               >
                 Payment Methods
               </h2>
-              
+
               <div
                 role="group"
                 aria-label="Accepted payment methods"

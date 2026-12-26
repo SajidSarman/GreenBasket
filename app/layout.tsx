@@ -11,6 +11,13 @@ import { SiteShell } from "@/components/layout/site-shell"
 export const metadata: Metadata = {
   title: "GreenBasket",
   description: "A smart marketplace for fresh groceries and local delivery.",
+  icons: [
+    { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+    { url: "/favicon-512.png", sizes: "512x512" },
+    { url: "/favicon-192.png", sizes: "192x192" },
+    { url: "/favicon-32.png", sizes: "32x32" },
+    { url: "/favicon-16.png", sizes: "16x16" },
+  ],
 }
 
 export default function RootLayout({

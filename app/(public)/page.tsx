@@ -1,4 +1,5 @@
 import { HomeHero } from "@/components/home/home-hero"
+import { AllProducts } from "@/components/home/all-products"
 import {
   HowItWorks,
   WhyChooseGreenBasket,
@@ -12,6 +13,9 @@ export default function Page() {
       <HomeHero />
       <RevealOnScroll>
         <ProductCollections />
+      </RevealOnScroll>
+      <RevealOnScroll>
+        <AllProducts />
       </RevealOnScroll>
       <RevealOnScroll>
         <HowItWorks />

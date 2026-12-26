@@ -433,9 +433,9 @@ export function PublicNavbar() {
             aria-label="GreenBasket home"
             className="inline-flex shrink-0 items-center gap-2 rounded-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Sprout aria-hidden="true" className="size-5" />
-            </span>
+            {/* <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"> */}
+              <Sprout aria-hidden="true" className="size-5" strokeWidth={2.5} />
+            {/* </span> */}
             <span className="font-heading text-lg font-bold tracking-tight sm:text-xl">
               GreenBasket
             </span>
@@ -489,8 +489,8 @@ export function PublicNavbar() {
               <SheetContent side="right" className="gap-0">
                 <SheetHeader className="border-b border-border pr-16">
                   <SheetTitle className="flex items-center gap-2 text-lg">
-                    <Sprout aria-hidden="true" className="size-5 text-primary" />
-                    GreenBasket
+                    {/* <Sprout aria-hidden="true" className="size-5 text-primary" /> */}
+                    Navigation
                   </SheetTitle>
                   <SheetDescription>
                     Browse the marketplace and manage your account.
