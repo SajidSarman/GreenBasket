@@ -58,7 +58,7 @@ const collectionDetails: Record<
   },
 }
 
-function ProductCollection({ kind }: { kind: CollectionKind }) {
+export function ProductCollection({ kind }: { kind: CollectionKind }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
   const [retryCount, setRetryCount] = useState(0)
   const [result, setResult] = useState<{

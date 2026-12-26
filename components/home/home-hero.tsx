@@ -134,8 +134,8 @@ export function HomeHero() {
         />
       </div>
 
-      <div className="relative z-10 flex items-center gap-8 px-6 py-10 sm:px-10 lg:px-16 pointer-events-none">
-        <div className="relative z-10 pointer-events-auto max-w-2xl">
+      <div className="relative z-10 flex min-w-0 items-center gap-8 px-6 pt-10 pb-28 sm:px-10 sm:pb-32 lg:px-16 pointer-events-none">
+        <div className="relative z-10 w-full min-w-0 max-w-2xl pointer-events-auto">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={slide.heading}
@@ -179,7 +179,7 @@ export function HomeHero() {
                 : { opacity: 0, scale: 0.98 }
             }
             transition={slideTransition}
-            className="relative z-0 w-full max-w-[27rem] hidden sm:block"
+            className="relative z-0 hidden w-full max-w-[27rem] 2xl:block"
           />
         </AnimatePresence>
       </div>
