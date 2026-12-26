@@ -23,7 +23,9 @@ import {
   type RegistrationRole,
 } from "@/lib/api/users"
 import { getSafeRedirectPath } from "@/lib/auth-redirect"
-import { signIn, signInWithGoogle, signUp } from "@/lib/auth-client"
+import { signIn, signInWithGoogle, signOut, signUp } from "@/lib/auth-client"
+import { dashboardPaths } from "@/lib/dashboard-routes"
+import { getPasswordErrors, passwordRules } from "@/lib/password-validation"
 
 type AuthFormProps = {
   mode: "login" | "register"
@@ -32,21 +34,6 @@ type AuthFormProps = {
 type FormErrors = Partial<
   Record<"name" | "email" | "photoUrl" | "password", string>
 >
-
-const passwordRules = [
-  {
-    label: "At least 6 characters",
-    test: (value: string) => value.length >= 6,
-  },
-  {
-    label: "At least one uppercase letter",
-    test: (value: string) => /[A-Z]/.test(value),
-  },
-  {
-    label: "At least one lowercase letter",
-    test: (value: string) => /[a-z]/.test(value),
-  },
-]
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
@@ -61,15 +48,10 @@ function isHttpUrl(value: string) {
   }
 }
 
-function getPasswordErrors(value: string) {
-  return passwordRules
-    .filter((rule) => !rule.test(value))
-    .map((rule) => rule.label)
-}
-
 function getCallbackURL() {
   const query = new URLSearchParams(window.location.search)
-  return getSafeRedirectPath(query.get("callbackURL"))
+  const value = query.get("callbackURL")
+  return value ? getSafeRedirectPath(value) : null
 }
 
 function addErrorToast(title: string, error: unknown, fallback: string) {
@@ -249,40 +231,57 @@ export function AuthForm({ mode }: AuthFormProps) {
           description:
             profile.role === "manager" && profile.status === "pending"
               ? "Your manager account is pending approval."
-              : "Your GreenBasket account is ready.",
+              : "Sign in with your new GreenBasket account.",
           type: "success",
         })
-      } else {
-        const result = await signIn.email({
-          email: email.trim(),
-          password,
-        })
 
-        if (result.error) {
-          addErrorToast(
-            "Sign-in failed",
-            result.error,
-            "Check your email and password, then try again."
+        try {
+          await signOut()
+        } catch {
+          // Continue to the sign-in page even if clearing the session fails.
+        }
+
+        router.replace(
+          callbackURL
+            ? `/login?callbackURL=${encodeURIComponent(callbackURL)}`
+            : "/login"
+        )
+        return
+      }
+
+      const result = await signIn.email({
+        email: email.trim(),
+        password,
+      })
+
+      if (result.error) {
+        addErrorToast(
+          "Sign-in failed",
+          result.error,
+          "Check your email and password, then try again."
+        )
+        return
+      }
+
+      let destination = callbackURL ?? "/"
+
+      try {
+        const profile = await getCurrentUserProfile()
+        destination = callbackURL ?? dashboardPaths[profile.role]
+      } catch (error) {
+        if (
+          error instanceof ApiClientError &&
+          error.code === "USER_NOT_REGISTERED"
+        ) {
+          router.replace(
+            `/register/complete?callbackURL=${encodeURIComponent(callbackURL ?? "/")}`
           )
           return
         }
-
-        try {
-          await getCurrentUserProfile()
-        } catch (error) {
-          if (
-            error instanceof ApiClientError &&
-            error.code === "USER_NOT_REGISTERED"
-          ) {
-            router.replace(
-              `/register/complete?callbackURL=${encodeURIComponent(callbackURL)}`
-            )
-            return
-          }
-        }
+        destination = callbackURL ?? "/"
       }
 
-      router.replace(callbackURL)
+      router.replace(destination)
     } catch (error) {
       if (isRegister && identityCreated) {
         setAccountCreated(true)
@@ -306,7 +305,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   async function handleGoogleSignIn() {
     setIsSubmitting(true)
     try {
-      const callbackURL = getCallbackURL()
+      const callbackURL = getCallbackURL() ?? "/customer/dashboard"
       const newUserParameters = new URLSearchParams({ callbackURL })
       if (isRegister) newUserParameters.set("role", role)
 
@@ -548,22 +547,13 @@ export function AuthForm({ mode }: AuthFormProps) {
                 )}
 
                 {!isRegister && (
-                  <div className="space-y-1">
-                    <Button
-                      type="button"
-                      variant="link"
-                      disabled
-                      aria-describedby="password-reset-unavailable"
-                      className="h-auto px-0"
+                  <div>
+                    <Link
+                      href="/forgot-password"
+                      className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       Forgot password?
-                    </Button>
-                    <p
-                      id="password-reset-unavailable"
-                      className="text-xs text-muted-foreground"
-                    >
-                      Password reset is not configured yet.
-                    </p>
+                    </Link>
                   </div>
                 )}
 

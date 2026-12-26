@@ -10,11 +10,28 @@ export class ApiClientError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code?: string
+    readonly code?: string,
+    readonly retryAfterSeconds?: number
   ) {
     super(message)
     this.name = "ApiClientError"
   }
+}
+
+function parseRetryAfterSeconds(response: Response): number | undefined {
+  const header = response.headers.get("Retry-After")?.trim()
+  if (!header) return undefined
+
+  if (/^\d+$/.test(header)) {
+    const seconds = Number(header)
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined
+  }
+
+  const date = Date.parse(header)
+  if (Number.isNaN(date)) return undefined
+
+  const seconds = Math.ceil((date - Date.now()) / 1000)
+  return seconds > 0 ? seconds : undefined
 }
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -58,6 +75,7 @@ async function parseApiResponse<T>(
   response: Response,
   parseResponse: (data: unknown, meta: unknown) => T
 ): Promise<T> {
+  const retryAfterSeconds = parseRetryAfterSeconds(response)
   let payload: unknown
   try {
     payload = await response.json()
@@ -65,13 +83,17 @@ async function parseApiResponse<T>(
     if (!response.ok) {
       throw new ApiClientError(
         "The API request could not be completed.",
-        response.status
+        response.status,
+        undefined,
+        retryAfterSeconds
       )
     }
 
     throw new ApiClientError(
       "The API returned an invalid response.",
-      response.status
+      response.status,
+      undefined,
+      retryAfterSeconds
     )
   }
 
@@ -79,7 +101,8 @@ async function parseApiResponse<T>(
     throw new ApiClientError(
       errorMessage(payload),
       response.status,
-      errorCode(payload)
+      errorCode(payload),
+      retryAfterSeconds
     )
   }
 
@@ -87,7 +110,8 @@ async function parseApiResponse<T>(
     throw new ApiClientError(
       errorMessage(payload),
       response.status,
-      errorCode(payload)
+      errorCode(payload),
+      retryAfterSeconds
     )
   }
 

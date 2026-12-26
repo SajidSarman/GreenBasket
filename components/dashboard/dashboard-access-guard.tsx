@@ -39,6 +39,7 @@ const dashboardNavItems: Record<
   customer: [
     { href: "/customer/dashboard", label: "Overview", exact: true },
     { href: "/customer/orders", label: "My orders" },
+    { href: "/customer/assistant", label: "Grocery assistant" },
     { href: "/profile", label: "Profile" },
   ],
   manager: [
