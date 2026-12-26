@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from "@/lib/api/client"
+import { apiGet, apiGetWithMeta, apiPatch, apiPost } from "@/lib/api/client"
 
 export const DELIVERY_FEE_MINOR_UNITS = 6000
 
@@ -58,6 +58,19 @@ export type Order = {
 export type CreateOrderInput = {
   deliveryDetails: DeliveryDetails
   paymentMethod: PaymentMethod
+}
+
+export type OrderListQuery = {
+  page: number
+  limit: number
+}
+
+export type OrderListPage = {
+  orders: Order[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
 }
 
 const orderStatuses: OrderStatus[] = [
@@ -200,6 +213,41 @@ export function parseOrder(value: unknown): Order {
   }
 }
 
+function isSafeInteger(value: unknown, minimum: number): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= minimum
+  )
+}
+
+function parseOrderListMeta(value: unknown) {
+  if (
+    !isRecord(value) ||
+    !isSafeInteger(value.page, 1) ||
+    !isSafeInteger(value.limit, 1) ||
+    !isSafeInteger(value.total, 0) ||
+    !isSafeInteger(value.totalPages, 0)
+  ) {
+    throw new Error("The order pagination response is invalid.")
+  }
+
+  return {
+    page: value.page,
+    limit: value.limit,
+    total: value.total,
+    totalPages: value.totalPages,
+  }
+}
+
+function parseOrders(value: unknown): Order[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The order list response is invalid.")
+  }
+
+  return value.map(parseOrder)
+}
+
 export function createOrder(input: CreateOrderInput) {
   const { deliveryDetails, paymentMethod } = input
   const body: Record<string, unknown> = {
@@ -221,4 +269,30 @@ export function createOrder(input: CreateOrderInput) {
 
 export function getOrderById(orderId: string) {
   return apiGet(`/orders/${encodeURIComponent(orderId)}`, parseOrder)
+}
+
+export function getCustomerOrders(query: OrderListQuery) {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    limit: String(query.limit),
+  })
+
+  return apiGetWithMeta(`/orders?${params.toString()}`, parseOrders).then(
+    ({ data, meta }) => ({
+      orders: data,
+      ...parseOrderListMeta(meta),
+    })
+  )
+}
+
+export function cancelOrder(orderId: string) {
+  return apiPatch(
+    `/orders/${encodeURIComponent(orderId)}/cancel`,
+    undefined,
+    parseOrder
+  )
+}
+
+export function canCustomerCancelOrder(order: Order) {
+  return order.status === "pending" && order.paymentStatus === "unpaid"
 }

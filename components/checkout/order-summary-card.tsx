@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import Link from "next/link"
 import { Banknote, CreditCard, MapPin, Phone, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -87,7 +88,14 @@ export function OrderSummaryCard({
                 className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <p className="font-medium">{item.productName}</p>
+                  <p className="font-medium">
+                    <Link
+                      href={`/shop/${item.productId}`}
+                      className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {item.productName}
+                    </Link>
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {item.quantity} × {formatPrice(item.unitPrice)} /{" "}
                     {item.unit}

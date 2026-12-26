@@ -48,7 +48,7 @@ function errorCode(payload: unknown) {
 async function apiRequest<T>(
   path: string,
   parseResponse: (data: unknown, meta: unknown) => T,
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   body?: Record<string, unknown>,
   requiresAuth = true
 ): Promise<T> {
@@ -121,6 +121,17 @@ export function apiGet<T>(path: string, parseData: (value: unknown) => T) {
   return apiRequest(path, (data) => parseData(data), "GET")
 }
 
+export function apiGetWithMeta<T>(
+  path: string,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(
+    path,
+    (data, meta) => ({ data: parseData(data), meta }),
+    "GET"
+  )
+}
+
 export function apiPublicGet<T>(
   path: string,
   parseData: (value: unknown) => T
@@ -147,6 +158,14 @@ export function apiPost<T>(
   parseData: (value: unknown) => T
 ) {
   return apiRequest(path, (data) => parseData(data), "POST", body)
+}
+
+export function apiPatch<T>(
+  path: string,
+  body: Record<string, unknown> | undefined,
+  parseData: (value: unknown) => T
+) {
+  return apiRequest(path, (data) => parseData(data), "PATCH", body)
 }
 
 export function apiPut<T>(

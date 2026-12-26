@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
   Banknote,
   CircleAlert,
@@ -51,6 +51,7 @@ import {
   type PaymentMethod,
 } from "@/lib/api/orders"
 import { createStripeCheckoutSession } from "@/lib/api/payments"
+import { getCurrentUserProfile } from "@/lib/api/users"
 import { authClient } from "@/lib/auth-client"
 import { getSafeRedirectPath } from "@/lib/auth-redirect"
 import {
@@ -98,6 +99,7 @@ type DeliveryFormValues = {
 type DeliveryFieldErrors = Partial<Record<DeliveryField, string>>
 
 type SubmitStatus = "idle" | "creating_order" | "starting_payment"
+type SavedAddressStatus = "loading" | "prefilled" | "empty" | "error"
 
 const deliveryLimits: Record<DeliveryField, number> = {
   recipientName: 100,
@@ -237,6 +239,9 @@ export function CheckoutPage() {
     useState<PendingOrderResult | null>(null)
   const [formValues, setFormValues] =
     useState<DeliveryFormValues>(initialFormValues)
+  const [savedAddressStatus, setSavedAddressStatus] =
+    useState<SavedAddressStatus>("loading")
+  const hasEditedDeliveryForm = useRef(false)
   const [fieldErrors, setFieldErrors] = useState<DeliveryFieldErrors>({})
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("stripe")
@@ -266,6 +271,42 @@ export function CheckoutPage() {
     const callbackURL = getSafeRedirectPath("/checkout")
     router.replace(`/login?callbackURL=${encodeURIComponent(callbackURL)}`)
   }, [router, session, sessionPending])
+
+  useEffect(() => {
+    if (!authSessionId) return
+
+    let active = true
+    void getCurrentUserProfile()
+      .then((profile) => {
+        if (!active) return
+
+        const savedAddress =
+          profile.role === "customer" ? profile.deliveryAddress : null
+        if (!savedAddress) {
+          setSavedAddressStatus("empty")
+          return
+        }
+
+        if (!hasEditedDeliveryForm.current) {
+          setFormValues((current) => ({
+            recipientName: savedAddress.recipientName,
+            phone: savedAddress.phone,
+            address: savedAddress.address,
+            city: savedAddress.city,
+            area: savedAddress.area,
+            notes: current.notes,
+          }))
+        }
+        setSavedAddressStatus("prefilled")
+      })
+      .catch(() => {
+        if (active) setSavedAddressStatus("error")
+      })
+
+    return () => {
+      active = false
+    }
+  }, [authSessionId])
 
   useEffect(() => {
     if (!authSessionId) return
@@ -326,6 +367,7 @@ export function CheckoutPage() {
   }, [authSessionId, pendingRetryCount])
 
   function updateField(field: DeliveryField, value: string) {
+    hasEditedDeliveryForm.current = true
     setFormValues((current) => ({ ...current, [field]: value }))
     setFieldErrors((current) => {
       if (!current[field]) return current
@@ -712,8 +754,21 @@ export function CheckoutPage() {
                 <CardHeader>
                   <CardTitle className="text-xl">Delivery details</CardTitle>
                   <CardDescription>
-                    Enter the recipient and address for this delivery. All
-                    fields except notes are required.
+                    {savedAddressStatus === "loading"
+                      ? "Loading your saved delivery address. You can enter delivery details manually in the meantime."
+                      : savedAddressStatus === "prefilled"
+                        ? "Your saved delivery address is prefilled below. You can edit any field for this order."
+                        : savedAddressStatus === "error"
+                          ? "Your saved delivery address could not be loaded. Enter delivery details manually."
+                          : "Enter the recipient and address for this delivery. All fields except notes are required."}{" "}
+                    You can update your saved address from your{" "}
+                    <Link
+                      href="/profile"
+                      className="rounded-sm underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      profile
+                    </Link>
+                    .
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
@@ -944,7 +999,14 @@ export function CheckoutPage() {
                         className="flex items-start justify-between gap-3 text-sm"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium">{item.name}</p>
+                          <p className="font-medium">
+                            <Link
+                              href={`/shop/${item.productId}`}
+                              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {item.name}
+                            </Link>
+                          </p>
                           <p className="text-xs text-muted-foreground">
                             {item.quantity} × {item.unit}
                           </p>

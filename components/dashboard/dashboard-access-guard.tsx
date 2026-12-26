@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -30,6 +30,21 @@ const roleLabels: Record<UserRole, string> = {
   customer: "Customer",
   manager: "Store manager",
   admin: "Administrator",
+}
+
+const dashboardNavItems: Record<
+  UserRole,
+  Array<{ href: string; label: string; exact?: boolean }>
+> = {
+  customer: [
+    { href: "/customer/dashboard", label: "Overview", exact: true },
+    { href: "/customer/orders", label: "My orders" },
+    { href: "/profile", label: "Profile" },
+  ],
+  manager: [
+    { href: "/manager/dashboard", label: "Overview", exact: true },
+  ],
+  admin: [{ href: "/admin/dashboard", label: "Overview", exact: true }],
 }
 
 function AccessState({
@@ -95,6 +110,8 @@ function DashboardFrame({
   role: UserRole
   children: ReactNode
 }) {
+  const pathname = usePathname()
+
   return (
     <main className="gb-section flex-1 py-8 sm:py-12">
       <div className="gb-container">
@@ -105,14 +122,30 @@ function DashboardFrame({
               {roleLabels[role]} dashboard
             </h1>
           </div>
-          <nav aria-label={`${roleLabels[role]} dashboard navigation`}>
-            <Link
-              href={dashboardPaths[role]}
-              aria-current="page"
-              className="inline-flex rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Overview
-            </Link>
+          <nav
+            aria-label={`${roleLabels[role]} dashboard navigation`}
+            className="flex flex-wrap gap-2"
+          >
+            {dashboardNavItems[role].map((item) => {
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href)
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={
+                    isActive
+                      ? "inline-flex rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      : "inline-flex rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  }
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
           </nav>
         </header>
         <div className="rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-8">
