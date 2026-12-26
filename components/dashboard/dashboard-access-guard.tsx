@@ -47,7 +47,15 @@ const dashboardNavItems: Record<
     { href: "/manager/orders", label: "Orders" },
     { href: "/profile", label: "Profile" },
   ],
-  admin: [{ href: "/admin/dashboard", label: "Overview", exact: true }],
+  admin: [
+    { href: "/admin/dashboard", label: "Overview", exact: true },
+    { href: "/admin/managers", label: "Managers" },
+    { href: "/admin/stores", label: "Stores" },
+    { href: "/admin/categories", label: "Categories" },
+    { href: "/admin/orders", label: "Orders" },
+    { href: "/admin/transactions", label: "Transactions" },
+    { href: "/profile", label: "Profile" },
+  ],
 }
 
 function AccessState({
