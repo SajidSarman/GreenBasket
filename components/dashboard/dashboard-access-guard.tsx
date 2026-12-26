@@ -43,6 +43,9 @@ const dashboardNavItems: Record<
   ],
   manager: [
     { href: "/manager/dashboard", label: "Overview", exact: true },
+    { href: "/manager/products", label: "Products" },
+    { href: "/manager/orders", label: "Orders" },
+    { href: "/profile", label: "Profile" },
   ],
   admin: [{ href: "/admin/dashboard", label: "Overview", exact: true }],
 }

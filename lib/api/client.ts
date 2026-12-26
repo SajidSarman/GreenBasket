@@ -45,42 +45,19 @@ function errorCode(payload: unknown) {
   return undefined
 }
 
-async function apiRequest<T>(
-  path: string,
-  parseResponse: (data: unknown, meta: unknown) => T,
-  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
-  body?: Record<string, unknown>,
-  requiresAuth = true
+async function getAccessToken() {
+  const { data: tokenData, error: tokenError } = await authClient.token()
+  if (tokenError || !tokenData || typeof tokenData.token !== "string") {
+    throw new ApiClientError("Could not obtain an API access token.", 401)
+  }
+
+  return tokenData.token
+}
+
+async function parseApiResponse<T>(
+  response: Response,
+  parseResponse: (data: unknown, meta: unknown) => T
 ): Promise<T> {
-  let token: string | undefined
-  if (requiresAuth) {
-    const { data: tokenData, error: tokenError } = await authClient.token()
-    if (tokenError || !tokenData || typeof tokenData.token !== "string") {
-      throw new ApiClientError("Could not obtain an API access token.", 401)
-    }
-    token = tokenData.token
-  }
-
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-  }
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json"
-  }
-
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_PATH}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
-    })
-  } catch {
-    throw new ApiClientError("Could not reach the GreenBasket API.", 0)
-  }
-
   let payload: unknown
   try {
     payload = await response.json()
@@ -115,6 +92,38 @@ async function apiRequest<T>(
   }
 
   return parseResponse(payload.data, payload.meta)
+}
+
+async function apiRequest<T>(
+  path: string,
+  parseResponse: (data: unknown, meta: unknown) => T,
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
+  body?: Record<string, unknown>,
+  requiresAuth = true
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  }
+  if (requiresAuth) {
+    headers.Authorization = `Bearer ${await getAccessToken()}`
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json"
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_PATH}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    })
+  } catch {
+    throw new ApiClientError("Could not reach the GreenBasket API.", 0)
+  }
+
+  return parseApiResponse(response, parseResponse)
 }
 
 export function apiGet<T>(path: string, parseData: (value: unknown) => T) {
@@ -158,6 +167,31 @@ export function apiPost<T>(
   parseData: (value: unknown) => T
 ) {
   return apiRequest(path, (data) => parseData(data), "POST", body)
+}
+
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  parseData: (value: unknown) => T
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${await getAccessToken()}`,
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_PATH}${path}`, {
+      method: "POST",
+      headers,
+      body: formData,
+      cache: "no-store",
+    })
+  } catch {
+    throw new ApiClientError("Could not reach the GreenBasket API.", 0)
+  }
+
+  return parseApiResponse(response, (data) => parseData(data))
 }
 
 export function apiPatch<T>(

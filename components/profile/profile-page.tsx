@@ -816,8 +816,8 @@ export function ProfilePage() {
           Profile
         </h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          View and update your GreenBasket profile details and saved delivery
-          address.
+          View and update your GreenBasket profile details. Active customer
+          accounts can also manage a saved delivery address.
         </p>
       </header>
 
