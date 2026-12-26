@@ -2,10 +2,11 @@
 
 GreenBasket is a full-stack online grocery ordering and delivery platform. Customers browse products from local stores, manage a cart, check out with delivery details, pay online or with cash on delivery, track orders, and use a Gemini-powered grocery shopping assistant. Store managers manage their assigned store's products and orders, while administrators manage stores, categories, managers, orders, and payment transactions.
 
-## Live URL
+## Live Website
+https://greenbasket-s-sarman.vercel.app/
 
-- Live site: `https://your-greenbasket-live-url.example.com` (replace with the deployed URL)
-- Backend API: configure `BACKEND_API_URL` to the deployed GreenBasket server origin.
+## Repositories
+- Server: https://github.com/SajidSarman/GreenBasket-Server
 
 ## Key Features
 
