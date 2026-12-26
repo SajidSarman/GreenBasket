@@ -18,12 +18,9 @@ const socialIcons = {
 }
 
 const paymentMethods = [
-  {
-    name: "Cash on Delivery",
-    src: "/payments/cash-on-delivery.svg",
-  },
+  { name: "Cash on Delivery", icon: "banknote" as const },
+  { name: "Mastercard", src: "/payments/mastercard.png" },
   { name: "Visa", src: "/payments/visa.png" },
-  { name: "Mastercard", src: "/payments/mastercard.svg" },
 ]
 
 export function PublicFooter() {
@@ -47,6 +44,25 @@ export function PublicFooter() {
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
               Fresh finds from local stores, brought to your door with care.
             </p>
+            <div
+              aria-label="GreenBasket social media"
+              className="mt-4 flex items-center gap-2"
+            >
+              {publicSiteDetails.socialLinks.map((social) => {
+                const Icon = socialIcons[social.label]
+
+                return (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    aria-label={`${social.label} (demo link)`}
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Icon className="size-4" />
+                  </a>
+                )
+              })}
+            </div>
           </div>
 
           <nav aria-label="Footer navigation">
@@ -121,22 +137,6 @@ export function PublicFooter() {
                 <span>Delivery: {publicSiteDetails.deliveryHours}</span>
               </li>
             </ul>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              {publicSiteDetails.socialLinks.map((social) => {
-                const Icon = socialIcons[social.label]
-
-                return (
-                  <a
-                    key={social.label}
-                    href={social.href}
-                    aria-label={`${social.label} (demo link)`}
-                    className="inline-flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Icon className="size-4" />
-                  </a>
-                )
-              })}
-            </div>
             <section className="mt-6" aria-labelledby="payment-methods-heading">
               <h2
                 id="payment-methods-heading"
@@ -144,16 +144,18 @@ export function PublicFooter() {
               >
                 Payment Methods
               </h2>
+              
               <div
                 role="group"
                 aria-label="Accepted payment methods"
-                className="mt-3 flex flex-wrap gap-2"
+                className="mt-2 flex flex-wrap items-center gap-2"
               >
                 {paymentMethods.map((paymentMethod) => (
                   <PaymentMethodTile
                     key={paymentMethod.name}
                     name={paymentMethod.name}
                     src={paymentMethod.src}
+                    icon={paymentMethod.icon}
                   />
                 ))}
               </div>

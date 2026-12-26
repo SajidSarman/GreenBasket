@@ -10,12 +10,12 @@ export const publicSiteDetails = {
   address: "123 Sample Market Road, Demo City, BD",
   deliveryHours: "Daily, 8:00 AM–8:00 PM",
   socialLinks: [
-    { label: "Facebook", href: "https://example.invalid/greenbasket/facebook" },
+    { label: "Facebook", href: "https://www.facebook.com/" },
     {
       label: "Instagram",
-      href: "https://example.invalid/greenbasket/instagram",
+      href: "https://www.instagram.com/",
     },
-    { label: "YouTube", href: "https://example.invalid/greenbasket/youtube" },
-    { label: "X", href: "https://example.invalid/greenbasket/x" },
+    { label: "YouTube", href: "https://www.youtube.com/" },
+    { label: "X", href: "https://x.com/" },
   ],
 } as const

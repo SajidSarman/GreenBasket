@@ -1,34 +1,37 @@
 "use client"
 
-import { useState } from "react"
+import { Banknote } from "lucide-react"
 import Image from "next/image"
 
 type PaymentMethodTileProps = {
   name: string
-  src: string
+  src?: string
+  icon?: "banknote"
 }
 
-export function PaymentMethodTile({ name, src }: PaymentMethodTileProps) {
-  const [imageUnavailable, setImageUnavailable] = useState(false)
-
+export function PaymentMethodTile({ name, src, icon }: PaymentMethodTileProps) {
   return (
-    <div className="flex h-16 w-28 items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-center text-gray-900 dark:border-gray-300 dark:bg-white dark:text-gray-900">
-      {imageUnavailable ? (
-        <span className="text-xs font-semibold">{name}</span>
-      ) : (
+    <div
+      title={icon === "banknote" ? "Cash on Delivery" : undefined}
+      aria-label={icon === "banknote" ? "Cash on Delivery" : `${name} payment method logo`}
+      className="flex h-8 w-12 shrink-0 items-center justify-center rounded border border-border bg-white p-1 dark:border-border dark:bg-white"
+    >
+      {src ? (
         <Image
           src={src}
           alt={`${name} payment method logo`}
-          width={96}
-          height={40}
+          width={48}
+          height={32}
           unoptimized
-          className={
-            name === "Visa"
-              ? "max-h-10 max-w-full rounded-sm bg-[#1a1f71] object-contain p-2"
-              : "max-h-10 max-w-full object-contain"
-          }
-          onError={() => setImageUnavailable(true)}
+          loading="eager"
+          className="h-full w-auto max-w-full object-contain"
         />
+      ) : icon === "banknote" ? (
+        <Banknote aria-hidden="true" className="size-4 text-gray-900" />
+      ) : (
+        <span className="text-[10px] font-semibold leading-none text-gray-900">
+          {name}
+        </span>
       )}
     </div>
   )

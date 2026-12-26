@@ -20,6 +20,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -372,14 +373,16 @@ export function PublicNavbar() {
           <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
-          <DropdownMenuLabel>
-            <span className="block truncate font-medium text-foreground">
-              {session.user.name || "Your account"}
-            </span>
-            <span className="mt-1 block truncate text-muted-foreground">
-              {session.user.email}
-            </span>
-          </DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              <span className="block truncate font-medium text-foreground">
+                {session.user.name || "Your account"}
+              </span>
+              <span className="mt-1 block truncate text-muted-foreground">
+                {session.user.email}
+              </span>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem render={<Link href="/profile" />}>
             <CircleUserRound aria-hidden="true" />
