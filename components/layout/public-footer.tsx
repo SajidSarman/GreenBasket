@@ -8,6 +8,7 @@ import {
   YoutubeIcon,
 } from "@/components/social-icons"
 import { PaymentMethodTile } from "@/components/layout/payment-method-tile"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { publicSiteDetails } from "@/lib/public-site-constants"
 
 const socialIcons = {
@@ -172,26 +173,29 @@ export function PublicFooter() {
           <p className="text-sm text-muted-foreground">
             © {new Date().getFullYear()} GreenBasket. All rights reserved.
           </p>
-          <nav aria-label="Legal">
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              <li>
-                <Link
-                  href="/terms"
-                  className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  Terms
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/privacy"
-                  className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  Privacy
-                </Link>
-              </li>
-            </ul>
-          </nav>
+          <div className="flex items-center justify-between gap-4">
+            <nav aria-label="Legal">
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <li>
+                  <Link
+                    href="/terms"
+                    className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Terms
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/privacy"
+                    className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Privacy
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </footer>

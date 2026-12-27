@@ -33,6 +33,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { authClient } from "@/lib/auth-client"
 import { ApiClientError } from "@/lib/api/client"
 import {
@@ -579,6 +580,9 @@ export function PublicNavbar() {
                     Checking account status
                   </span>
                 )}
+                <div className="mt-auto flex shrink-0 justify-end px-4 pt-2 pb-4">
+                  <ThemeToggle />
+                </div>
               </SheetContent>
             </Sheet>
           </div>
