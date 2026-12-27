@@ -427,7 +427,7 @@ export function PublicNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/60 backdrop-blur">
         <div className="gb-container flex h-16 items-center justify-between gap-4">
           <Link
             href="/"
