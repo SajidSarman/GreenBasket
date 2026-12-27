@@ -160,7 +160,7 @@ export function ProductCard({
             </Badge>
           )}
         </div>
-        <CardTitle className="line-clamp-2 min-h-12 text-lg font-semibold">
+        <CardTitle className="line-clamp-2 text-lg font-semibold">
           <Link
             href={`/shop/${product.id}`}
             className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
