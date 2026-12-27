@@ -38,6 +38,11 @@ import { authClient } from "@/lib/auth-client"
 const PAGE_SIZE = 12
 
 type AvailabilityFilter = "all" | "in_stock" | "out_of_stock"
+const availabilityLabels: Record<AvailabilityFilter, string> = {
+  all: "All products",
+  in_stock: "In stock",
+  out_of_stock: "Out of stock",
+}
 type ProductState =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -152,6 +157,18 @@ function ShopFilters({
   )
   const [validationError, setValidationError] = useState<string | null>(null)
 
+  function getCategoryLabel() {
+    if (categoryState.status === "loading") return "Loading categories…"
+    if (categoryId === "all") return "All categories"
+    if (categoryState.status !== "ready") return "Selected category"
+
+    return (
+      categoryState.categories.find(
+        (category) => category.id === categoryId
+      )?.name ?? "Selected category"
+    )
+  }
+
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -207,13 +224,7 @@ function ShopFilters({
           disabled={categoryState.status !== "ready"}
         >
           <SelectTrigger className="w-full" aria-label="Filter by category">
-            <SelectValue
-              placeholder={
-                categoryState.status === "loading"
-                  ? "Loading categories…"
-                  : "All categories"
-              }
-            />
+            <SelectValue>{getCategoryLabel()}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
@@ -242,7 +253,7 @@ function ShopFilters({
           }}
         >
           <SelectTrigger className="w-full" aria-label="Filter by availability">
-            <SelectValue />
+            <SelectValue>{availabilityLabels[availability]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All products</SelectItem>
