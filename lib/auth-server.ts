@@ -2,10 +2,11 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
 import { getSafeRedirectPath } from "@/lib/auth-redirect"
-import { auth } from "@/lib/auth"
+import { getAuth } from "@/lib/auth"
 
 export async function getServerSession() {
-  return auth.api.getSession({ headers: await headers() })
+  const requestHeaders = await headers()
+  return (await getAuth()).api.getSession({ headers: requestHeaders })
 }
 
 export async function requireServerSession(callbackURL: string) {

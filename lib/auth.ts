@@ -7,9 +7,20 @@ const mongoUri = process.env.MONGODB_URI;
 if (!mongoUri) {
     throw new Error("Missing required MONGODB_URI environment variable.");
 }
+const configuredMongoUri: string = mongoUri;
 
-const client = new MongoClient(mongoUri);
-const db = client.db("GreenBasket-DB");
+type AuthInstance = ReturnType<typeof createAuth>;
+
+type MongoAuthCache = {
+    uri: string;
+    client: MongoClient;
+    connection: Promise<MongoClient>;
+    auth?: AuthInstance;
+};
+
+declare global {
+    var greenBasketMongoAuthCache: MongoAuthCache | undefined;
+}
 
 function escapeHtml(value: string) {
     return value
@@ -82,22 +93,70 @@ async function sendPasswordResetEmail({
     }
 }
 
-export const auth = betterAuth({
-    baseURL: process.env.BETTER_AUTH_URL,
-    emailAndPassword: {
-        enabled: true,
-        minPasswordLength: 6,
-        revokeSessionsOnPasswordReset: true,
-        sendResetPassword: sendPasswordResetEmail,
-    },
-    socialProviders: {
-        google: {
-            clientId: process.env.GOOGLE_CLIENT_ID as string,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+function createAuth(client: MongoClient) {
+    return betterAuth({
+        baseURL: process.env.BETTER_AUTH_URL,
+        emailAndPassword: {
+            enabled: true,
+            minPasswordLength: 6,
+            revokeSessionsOnPasswordReset: true,
+            sendResetPassword: sendPasswordResetEmail,
         },
-    },
-    database: mongodbAdapter(db, {
+        socialProviders: {
+            google: {
+                clientId: process.env.GOOGLE_CLIENT_ID as string,
+                clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+            },
+        },
+        database: mongodbAdapter(client.db("GreenBasket-DB"), {
+            client,
+        }),
+        plugins: [jwt()],
+    });
+}
+
+function createMongoAuthCache(uri: string): MongoAuthCache {
+    const client = new MongoClient(uri);
+    const cache: MongoAuthCache = {
+        uri,
         client,
-    }),
-    plugins: [jwt()],
-});
+        connection: Promise.resolve(client),
+    };
+
+    cache.connection = client.connect().catch((error: unknown) => {
+        if (globalThis.greenBasketMongoAuthCache === cache) {
+            globalThis.greenBasketMongoAuthCache = undefined;
+        }
+        throw error;
+    });
+
+    client.on("topologyClosed", () => {
+        if (globalThis.greenBasketMongoAuthCache === cache) {
+            globalThis.greenBasketMongoAuthCache = undefined;
+        }
+    });
+
+    globalThis.greenBasketMongoAuthCache = cache;
+    return cache;
+}
+
+function getMongoAuthCache() {
+    const cache = globalThis.greenBasketMongoAuthCache;
+    if (cache && cache.uri === configuredMongoUri) {
+        return cache;
+    }
+
+    return createMongoAuthCache(configuredMongoUri);
+}
+
+export async function getAuth() {
+    const cache = getMongoAuthCache();
+    await cache.connection;
+
+    if (globalThis.greenBasketMongoAuthCache !== cache) {
+        return getAuth();
+    }
+
+    cache.auth ??= createAuth(cache.client);
+    return cache.auth;
+}

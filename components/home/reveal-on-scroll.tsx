@@ -17,7 +17,7 @@ export function RevealOnScroll({
       className={className}
       initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{
         duration: shouldReduceMotion ? 0 : 0.45,
         ease: "easeOut",

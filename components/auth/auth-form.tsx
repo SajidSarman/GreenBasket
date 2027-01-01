@@ -383,7 +383,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   return (
     <main className="gb-section flex flex-1 items-center py-10 sm:py-16">
-      <section className="gb-container flex w-full justify-center">
+      <section className="gb-container flex justify-center">
         <Card className="w-full max-w-xl">
           <CardHeader>
             <p className="gb-eyebrow">
